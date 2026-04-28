@@ -39,9 +39,21 @@ public class FusionQuestService : IQuestService, IQuestStateProvider
         _gameState.CompletedCount = 0;
         _gameState.PlayerAssignments.Clear();
 
-        // เพิ่มผู้เล่นทั้งหมดเข้า dictionary
+        int capacity = _gameState.PlayerAssignments.Capacity;
+
+        if (players.Count > capacity)
+        {
+            Debug.LogError($"[FusionQuestService] PlayerAssignments capacity = {capacity} แต่มีผู้เล่น {players.Count} คน");
+        }
+
         foreach (var player in players)
         {
+            if (_gameState.PlayerAssignments.Count >= capacity)
+            {
+                Debug.LogError("NetworkDictionary PlayerAssignments เต็ม – ข้ามผู้เล่นบางคน!");
+                break;
+            }
+
             _gameState.PlayerAssignments.Add(player, new PlayerCurrentQuest
             {
                 PlayerRef = player,

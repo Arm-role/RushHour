@@ -42,19 +42,13 @@ public class GameState : NetworkBehaviour
     [Networked] public float GameTimer { get; set; }
     [Networked] public float MaxGameTime { get; set; }
 
-    [Networked]
+    [Networked, Capacity(6)]
     public NetworkDictionary<PlayerRef, PlayerCurrentQuest> PlayerAssignments { get; }
 
     public event Action OnSeatingUpdated;
-
     public event Action<int, int, float> OnSentItem;
     public event Action<int> OnPlayerOrderExpired;
-
     public static event Action OnNetworkStateChanged;
-
-
-
-
 
     public override void Spawned()
     {
@@ -66,13 +60,6 @@ public class GameState : NetworkBehaviour
         instance = this;
         DontDestroyOnLoad(this);
     }
-    public override void Despawned(NetworkRunner runner, bool hasState)
-    {
-    }
-
-
-
-
 
     private void OnPhaseChanged()
     {
@@ -83,10 +70,6 @@ public class GameState : NetworkBehaviour
     {
         OnSeatingUpdated?.Invoke();
     }
-
-
-
-
 
     public override void FixedUpdateNetwork()
     {
@@ -107,20 +90,14 @@ public class GameState : NetworkBehaviour
         }
     }
 
-
-
-
-
     [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
     private void RPC_FireStateUpdate() => OnNetworkStateChanged?.Invoke();
-
 
     [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
     public void RPC_SentMenu(int playerId, byte[] MenuIdb, byte[] ScoreValueb)
     {
         int MenuID = ByteConverter.BytesToInt(MenuIdb);
         float ScoreValue = ByteConverter.BytesToFloat(ScoreValueb);
-
         OnSentItem?.Invoke(playerId, MenuID, ScoreValue);
     }
 
@@ -129,7 +106,6 @@ public class GameState : NetworkBehaviour
     {
         OnPlayerOrderExpired?.Invoke(playerId);
     }
-
 
     [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
     public void RPC_RequestItemTransfer(int itemId, PlayerRef requester, PlayerRef receiver, RpcInfo info = default)
@@ -141,6 +117,7 @@ public class GameState : NetworkBehaviour
         }
 
         PlayerNetwork receiverNetwork = PlayerRegistry.Instance.GetPlayer(receiver);
+
         if (receiverNetwork == null)
         {
             Debug.LogWarning($"[Validation Failed] Receiver {receiver} not found. Request denied.");
@@ -153,35 +130,23 @@ public class GameState : NetworkBehaviour
         receiverNetwork.RPC_ReceiveItem(itemData);
     }
 
-
-
-
-
-
-
     [Rpc(RpcSources.StateAuthority, RpcTargets.StateAuthority)]
-    public void RPC_RequestOrderSpawn(byte[] orderIDb, byte[] menuIDb, int targetId, RpcInfo info = default)
+    public void RPC_RequestOrderSpawn(byte[] orderIDb, byte[] menuIDb, int targetId)
     {
         PlayerNetwork receiverNetwork = PlayerRegistry.Instance.GetPlayer(targetId);
-        if (receiverNetwork == null)
+        if (receiverNetwork != null)
         {
-            Debug.LogWarning($"[Validation Failed] Receiver {targetId} not found. Request denied.");
-            return;
+            receiverNetwork.RPC_GetOrder(orderIDb, menuIDb);
         }
-
-        receiverNetwork.RPC_GetOrder(orderIDb, menuIDb);
     }
 
     [Rpc(RpcSources.StateAuthority, RpcTargets.StateAuthority)]
-    public void RPC_RequestItemSpawn(byte[] itemIDs, PlayerRef target, RpcInfo info = default)
+    public void RPC_RequestItemSpawn(byte[] itemIDs, PlayerRef target)
     {
         PlayerNetwork receiverNetwork = PlayerRegistry.Instance.GetPlayer(target);
-        if (receiverNetwork == null)
+        if (receiverNetwork != null)
         {
-            Debug.LogWarning($"[Validation Failed] Receiver {target} not found. Request denied.");
-            return;
+            receiverNetwork.RPC_GetItems(itemIDs);
         }
-
-        receiverNetwork.RPC_GetItems(itemIDs);
     }
 }
