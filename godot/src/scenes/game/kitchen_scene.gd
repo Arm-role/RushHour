@@ -1,14 +1,18 @@
 extends Control
 
-## Playable Offline Kitchen Scene with Drag-and-Drop, Sprite Loading, and AudioManager.
-## All game rules live in KitchenState; this view only dispatches commands
-## and reflects state updates onto Godot UI controls.
+## Playable Kitchen Scene supporting Solo Offline, Local 2P Co-op (ArrowTransport),
+## and Online WebSocket Room Co-op via pluggable TransportBase.
+## All game rules live in KitchenState; this view only dispatches CommandProtocol
+## commands through the active transport.
 
-const LOCAL_PLAYER_ID: int = 0
 const SPRITE_BASE := "res://assets/sprites/"
 
 var state := KitchenState.new()
 var audio: AudioManager
+var transport: TransportBase
+var session_mode: String = "solo"
+var active_player_id: int = 0
+var connected_peers: Array[int] = [0]
 var current_level: int = 1
 var status_message: String = "Drag or click an ingredient bin, then drop onto CutBoard, Pan, or Plate."
 
@@ -17,9 +21,12 @@ var _lbl_score: Label
 var _lbl_timer: Label
 var _lbl_hand: Label
 var _lbl_status: Label
+var _lbl_net: Label
 var _hand_icon: TextureRect
 var _level_select: OptionButton
 var _btn_mute: Button
+var _btn_switch_player: Button
+var _btn_transfer: Button
 var _orders_box: HBoxContainer
 var _station_widgets: Dictionary = {}
 var _overlay_panel: PanelContainer
@@ -30,15 +37,90 @@ var _btn_next_level: Button
 func _ready() -> void:
 	audio = AudioManager.new()
 	add_child(audio)
+
+	var cfg: Dictionary = get_tree().get_meta("rushhour_session", {
+		"mode": "solo",
+		"level": 1,
+		"ws_url": "ws://localhost:8765",
+		"room_code": "RUSH",
+	})
+	session_mode = String(cfg.get("mode", "solo"))
+	current_level = int(cfg.get("level", 1))
+
+	_setup_transport(cfg)
 	_build_ui()
 	state.state_changed.connect(_on_state_changed)
 	audio.play_bgm("game_scene")
-	_start_level(1)
+	_start_level(current_level)
+
+
+func _setup_transport(cfg: Dictionary) -> void:
+	if session_mode == "online_ws":
+		transport = WebSocketTransport.new()
+	else:
+		var local := LocalTransport.new()
+		if session_mode == "local_2p":
+			local.peer_ids = [0, 1]
+		transport = local
+	add_child(transport)
+	transport.command_received.connect(_on_transport_command)
+	transport.connected.connect(_on_transport_connected)
+	transport.disconnected.connect(_on_transport_disconnected)
+	transport.peer_updated.connect(_on_peers_updated)
+	transport.connect_session(String(cfg.get("ws_url", "")), String(cfg.get("room_code", "RUSH")))
 
 
 func _process(delta: float) -> void:
 	state.tick(delta)
 	_refresh_dynamic_ui()
+
+
+func _dispatch(cmd: Dictionary) -> void:
+	transport.send_command(cmd)
+
+
+func _on_transport_command(cmd: Dictionary) -> void:
+	var res := state.apply_command(cmd)
+	var cmd_type := int(cmd.get("type", -1))
+	if not bool(res.get("ok", false)):
+		if int(cmd.get("player_id", -1)) == active_player_id:
+			status_message = "Action rejected: %s" % String(res.get("reason", ""))
+	else:
+		match cmd_type:
+			CommandProtocol.CommandType.SPAWN_ITEM:
+				audio.play_sfx("pop")
+			CommandProtocol.CommandType.TRANSFER_ITEM:
+				status_message = "Transferred item to Partner!"
+				audio.play_sfx("pop")
+			CommandProtocol.CommandType.SERVE_ORDER:
+				status_message = "Order served! +%d pts" % int(res.get("points", 0))
+	_refresh_all()
+
+
+func _on_transport_connected(pid: int, room: String) -> void:
+	active_player_id = pid
+	if _lbl_net != null:
+		_lbl_net.text = "Room: %s | You: P%d" % [room, pid + 1]
+
+
+func _on_transport_disconnected(reason: String) -> void:
+	status_message = "Connection lost (%s) — continuing locally." % reason
+	if _lbl_net != null:
+		_lbl_net.text = "Disconnected (%s)" % reason
+	_refresh_all()
+
+
+func _on_peers_updated(peers: Array[int]) -> void:
+	connected_peers = peers
+	if _lbl_net != null and transport.is_online:
+		_lbl_net.text = "Online P%d (%d players)" % [active_player_id + 1, peers.size()]
+
+
+func _get_partner_id() -> int:
+	for pid in connected_peers:
+		if pid != active_player_id:
+			return pid
+	return 1 if active_player_id == 0 else 0
 
 
 func _get_texture(asset_id: StringName) -> Texture2D:
@@ -58,7 +140,7 @@ func _start_level(level_num: int) -> void:
 	if _level_select != null and _level_select.selected != current_level - 1:
 		_level_select.select(current_level - 1)
 	_overlay_panel.visible = false
-	state.start_level(current_level)
+	state.start_level(current_level, 100 + current_level)
 	state.spawn_order()
 	status_message = "Started %s — serve orders before time runs out!" % String(state.level_config["name"])
 	_refresh_all()
@@ -74,19 +156,23 @@ func _build_ui() -> void:
 
 	var root_vbox := VBoxContainer.new()
 	root_vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root_vbox.add_theme_constant_override("separation", 16)
+	root_vbox.add_theme_constant_override("separation", 14)
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 32)
-	margin.add_theme_constant_override("margin_right", 32)
-	margin.add_theme_constant_override("margin_top", 24)
-	margin.add_theme_constant_override("margin_bottom", 24)
+	margin.add_theme_constant_override("margin_left", 28)
+	margin.add_theme_constant_override("margin_right", 28)
+	margin.add_theme_constant_override("margin_top", 20)
+	margin.add_theme_constant_override("margin_bottom", 20)
 	margin.add_child(root_vbox)
 	add_child(margin)
 
 	# 1. Top HUD Bar
 	var hud := HBoxContainer.new()
-	hud.add_theme_constant_override("separation", 20)
+	hud.add_theme_constant_override("separation", 16)
+
+	var btn_menu := Button.new()
+	btn_menu.text = "< Menu"
+	btn_menu.pressed.connect(_on_back_to_menu)
 
 	_level_select = OptionButton.new()
 	for lvl in GameCatalog.LEVELS:
@@ -94,9 +180,19 @@ func _build_ui() -> void:
 	_level_select.item_selected.connect(func(idx: int): _start_level(idx + 1))
 
 	_lbl_score = Label.new()
-	_lbl_score.add_theme_font_size_override("font_size", 26)
+	_lbl_score.add_theme_font_size_override("font_size", 24)
 	_lbl_timer = Label.new()
-	_lbl_timer.add_theme_font_size_override("font_size", 26)
+	_lbl_timer.add_theme_font_size_override("font_size", 24)
+
+	_lbl_net = Label.new()
+	_lbl_net.add_theme_font_size_override("font_size", 20)
+	_lbl_net.modulate = Color("#ffd166")
+	_lbl_net.text = "Mode: %s" % session_mode.to_upper()
+
+	_btn_switch_player = Button.new()
+	_btn_switch_player.text = "Control: P1"
+	_btn_switch_player.visible = (session_mode == "local_2p")
+	_btn_switch_player.pressed.connect(_on_switch_local_player)
 
 	var btn_restart := Button.new()
 	btn_restart.text = "Restart"
@@ -106,9 +202,12 @@ func _build_ui() -> void:
 	_btn_mute.text = "Audio: ON"
 	_btn_mute.pressed.connect(_on_toggle_mute)
 
+	hud.add_child(btn_menu)
 	hud.add_child(_level_select)
 	hud.add_child(_lbl_score)
 	hud.add_child(_lbl_timer)
+	hud.add_child(_lbl_net)
+	hud.add_child(_btn_switch_player)
 	hud.add_child(btn_restart)
 	hud.add_child(_btn_mute)
 	root_vbox.add_child(hud)
@@ -116,31 +215,42 @@ func _build_ui() -> void:
 	# 2. Active Orders Row
 	var orders_header := Label.new()
 	orders_header.text = "Active Orders"
-	orders_header.add_theme_font_size_override("font_size", 22)
+	orders_header.add_theme_font_size_override("font_size", 20)
 	root_vbox.add_child(orders_header)
 
 	_orders_box = HBoxContainer.new()
-	_orders_box.custom_minimum_size = Vector2(0, 145)
+	_orders_box.custom_minimum_size = Vector2(0, 140)
 	_orders_box.add_theme_constant_override("separation", 16)
 	root_vbox.add_child(_orders_box)
 
-	# 3. Kitchen Stations Row (Drag-and-Drop + Click enabled)
+	# 3. Kitchen Stations Row
 	var stations_header := Label.new()
 	stations_header.text = "Kitchen Stations (Drag & Drop or Click)"
-	stations_header.add_theme_font_size_override("font_size", 22)
+	stations_header.add_theme_font_size_override("font_size", 20)
 	root_vbox.add_child(stations_header)
 
 	var stations_row := HBoxContainer.new()
-	stations_row.add_theme_constant_override("separation", 18)
+	stations_row.add_theme_constant_override("separation", 16)
 	stations_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root_vbox.add_child(stations_row)
 
 	for st_id in [&"cut_board_1", &"pan_1", &"plate_1", &"plate_2"]:
 		stations_row.add_child(_make_station_card(st_id))
 
-	# Trash station (supports dropping dragged items OR clicking)
+	# Utility Column: ArrowTransport (Co-op) + Trash Box
+	var util_col := VBoxContainer.new()
+	util_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	util_col.add_theme_constant_override("separation", 12)
+
+	_btn_transfer = Button.new()
+	_btn_transfer.text = "ARROW TRANSPORT ->\n(Send Held Item to Partner)"
+	_btn_transfer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_btn_transfer.visible = (session_mode != "solo")
+	_btn_transfer.pressed.connect(_on_transfer_pressed)
+	util_col.add_child(_btn_transfer)
+
 	var trash_slot := DragSlot.new()
-	trash_slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	trash_slot.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	trash_slot.can_accept_drop = func(data: Variant) -> bool:
 		return data is Dictionary and (data.get("kind", "") == "station_item" or data.get("kind", "") == "bin")
 	trash_slot.on_drop_received = func(data: Variant) -> void:
@@ -151,12 +261,13 @@ func _build_ui() -> void:
 	trash_btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	trash_btn.pressed.connect(_on_trash_pressed)
 	trash_slot.add_child(trash_btn)
-	stations_row.add_child(trash_slot)
+	util_col.add_child(trash_slot)
+	stations_row.add_child(util_col)
 
-	# 4. Ingredient Bins Row (Draggable + Clickable)
+	# 4. Ingredient Bins Row
 	var bins_header := Label.new()
 	bins_header.text = "Ingredient Bins (Drag to Station or Click to Pick Up)"
-	bins_header.add_theme_font_size_override("font_size", 22)
+	bins_header.add_theme_font_size_override("font_size", 20)
 	root_vbox.add_child(bins_header)
 
 	var bins_row := HBoxContainer.new()
@@ -174,7 +285,7 @@ func _build_ui() -> void:
 	_hand_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_hand_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_lbl_hand = Label.new()
-	_lbl_hand.add_theme_font_size_override("font_size", 24)
+	_lbl_hand.add_theme_font_size_override("font_size", 22)
 	_lbl_status = Label.new()
 	_lbl_status.add_theme_font_size_override("font_size", 20)
 	_lbl_status.modulate = Color("#a8dadc")
@@ -214,7 +325,7 @@ func _build_ui() -> void:
 func _make_bin_card(raw_id: StringName) -> DragSlot:
 	var slot := DragSlot.new()
 	slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	slot.custom_minimum_size = Vector2(160, 92)
+	slot.custom_minimum_size = Vector2(150, 90)
 	slot.drag_payload_provider = func() -> Variant:
 		return {
 			"kind": "bin",
@@ -229,7 +340,7 @@ func _make_bin_card(raw_id: StringName) -> DragSlot:
 	if tex != null:
 		var icon := TextureRect.new()
 		icon.texture = tex
-		icon.custom_minimum_size = Vector2(48, 48)
+		icon.custom_minimum_size = Vector2(44, 44)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -279,7 +390,7 @@ func _make_station_card(station_id: StringName) -> DragSlot:
 	title.add_theme_font_size_override("font_size", 20)
 
 	var st_icon := TextureRect.new()
-	st_icon.custom_minimum_size = Vector2(72, 72)
+	st_icon.custom_minimum_size = Vector2(68, 68)
 	st_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	st_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	st_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -287,7 +398,7 @@ func _make_station_card(station_id: StringName) -> DragSlot:
 	st_icon.texture = _get_texture(base_tex_id)
 
 	var item_icon := TextureRect.new()
-	item_icon.custom_minimum_size = Vector2(56, 56)
+	item_icon.custom_minimum_size = Vector2(54, 54)
 	item_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	item_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	item_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -304,7 +415,7 @@ func _make_station_card(station_id: StringName) -> DragSlot:
 
 	var main_btn := Button.new()
 	main_btn.text = "Interact"
-	main_btn.custom_minimum_size = Vector2(0, 44)
+	main_btn.custom_minimum_size = Vector2(0, 42)
 	main_btn.pressed.connect(func(): _on_station_interact(station_id))
 
 	vb.add_child(title)
@@ -338,6 +449,28 @@ func _make_station_card(station_id: StringName) -> DragSlot:
 	return slot
 
 
+func _on_back_to_menu() -> void:
+	transport.disconnect_session()
+	get_tree().change_scene_to_file("res://src/scenes/title/title_scene.tscn")
+
+
+func _on_switch_local_player() -> void:
+	active_player_id = 1 if active_player_id == 0 else 0
+	_btn_switch_player.text = "Control: P%d" % (active_player_id + 1)
+	status_message = "Switched active control to Player %d" % (active_player_id + 1)
+	_refresh_all()
+
+
+func _on_transfer_pressed() -> void:
+	var held_id := state.get_held_item_id(active_player_id)
+	if held_id == -1:
+		status_message = "Pick up an item first to send via Arrow Transport."
+		_refresh_all()
+		return
+	var target_id := _get_partner_id()
+	_dispatch(CommandProtocol.transfer_item(active_player_id, held_id, target_id))
+
+
 func _on_toggle_mute() -> void:
 	audio.set_muted(not audio.muted)
 	_btn_mute.text = "Audio: OFF" if audio.muted else "Audio: ON"
@@ -346,115 +479,82 @@ func _on_toggle_mute() -> void:
 func _on_drop_onto_station(data: Dictionary, target_station: StringName) -> void:
 	var kind := String(data.get("kind", ""))
 	if kind == "bin":
-		if state.get_held_item_id(LOCAL_PLAYER_ID) != -1:
+		if state.get_held_item_id(active_player_id) != -1:
 			status_message = "Clear your hand first before dragging a new ingredient."
 			_refresh_all()
 			return
-		var spawn_res := state.apply_command(CommandProtocol.make_command(
+		var expected_id := state.next_item_id
+		_dispatch(CommandProtocol.make_command(
 			CommandProtocol.CommandType.SPAWN_ITEM,
-			LOCAL_PLAYER_ID,
+			active_player_id,
 			{"data_id": data["data_id"]}
 		))
-		if not bool(spawn_res["ok"]):
-			return
-		var item_id := int(spawn_res["item_id"])
-		var drop_res := state.apply_command(CommandProtocol.drop_on(LOCAL_PLAYER_ID, item_id, target_station))
-		if not bool(drop_res["ok"]):
-			state.apply_command(CommandProtocol.trash_item(LOCAL_PLAYER_ID, item_id))
-			status_message = "Cannot drop here: %s" % String(drop_res.get("reason", ""))
+		if not transport.is_online:
+			var held_now := state.get_held_item_id(active_player_id)
+			if held_now != -1:
+				var drop_res := state.apply_command(CommandProtocol.drop_on(active_player_id, held_now, target_station))
+				if not bool(drop_res["ok"]):
+					state.apply_command(CommandProtocol.trash_item(active_player_id, held_now))
+					status_message = "Cannot drop here: %s" % String(drop_res.get("reason", ""))
+				else:
+					status_message = "Dropped %s on %s" % [GameCatalog.get_item_name(data["data_id"]), String(target_station)]
+				_refresh_all()
 		else:
-			status_message = "Dropped %s on %s" % [GameCatalog.get_item_name(data["data_id"]), String(target_station)]
+			_dispatch(CommandProtocol.drop_on(active_player_id, expected_id, target_station))
 	elif kind == "station_item":
 		var item_id := int(data.get("item_id", -1))
-		var pick_res := state.apply_command(CommandProtocol.pick_up(LOCAL_PLAYER_ID, item_id))
-		if not bool(pick_res["ok"]):
-			status_message = "Cannot move item: %s" % String(pick_res.get("reason", ""))
-			_refresh_all()
-			return
-		var drop_res := state.apply_command(CommandProtocol.drop_on(LOCAL_PLAYER_ID, item_id, target_station))
-		if bool(drop_res["ok"]):
-			status_message = "Moved item to %s" % String(target_station)
-		else:
-			status_message = "Cannot drop here: %s (item is now in hand)" % String(drop_res.get("reason", ""))
-	_refresh_all()
+		_dispatch(CommandProtocol.pick_up(active_player_id, item_id))
+		_dispatch(CommandProtocol.drop_on(active_player_id, item_id, target_station))
 
 
 func _on_drop_onto_trash(data: Dictionary) -> void:
 	if String(data.get("kind", "")) == "station_item":
-		state.apply_command(CommandProtocol.trash_item(LOCAL_PLAYER_ID, int(data.get("item_id", -1))))
+		_dispatch(CommandProtocol.trash_item(active_player_id, int(data.get("item_id", -1))))
 		status_message = "Discarded item into Trash Box."
 		audio.play_sfx("pop")
-	_refresh_all()
 
 
 func _on_spawn_bin(raw_id: StringName) -> void:
-	var res := state.apply_command(CommandProtocol.make_command(
+	_dispatch(CommandProtocol.make_command(
 		CommandProtocol.CommandType.SPAWN_ITEM,
-		LOCAL_PLAYER_ID,
+		active_player_id,
 		{"data_id": raw_id}
 	))
-	if not bool(res["ok"]):
-		status_message = "Cannot pick up: %s" % String(res.get("reason", ""))
-	else:
-		status_message = "Picked up %s" % GameCatalog.get_item_name(raw_id)
-		audio.play_sfx("pop")
-	_refresh_all()
 
 
 func _on_station_interact(station_id: StringName) -> void:
-	var held_id := state.get_held_item_id(LOCAL_PLAYER_ID)
+	var held_id := state.get_held_item_id(active_player_id)
 	var st: Dictionary = state.stations[station_id]
 
 	if held_id != -1:
-		var res := state.apply_command(CommandProtocol.drop_on(LOCAL_PLAYER_ID, held_id, station_id))
-		if bool(res["ok"]):
-			status_message = "Placed item on %s" % String(station_id)
-		else:
-			status_message = "Cannot place here: %s" % String(res.get("reason", ""))
+		_dispatch(CommandProtocol.drop_on(active_player_id, held_id, station_id))
 	elif int(st["item_id"]) != -1:
-		var res := state.apply_command(CommandProtocol.pick_up(LOCAL_PLAYER_ID, int(st["item_id"])))
-		if bool(res["ok"]):
-			status_message = "Picked up cooked item from %s" % String(station_id)
-			audio.play_sfx("pop")
-		else:
-			status_message = "Wait: %s" % String(res.get("reason", ""))
-	_refresh_all()
+		_dispatch(CommandProtocol.pick_up(active_player_id, int(st["item_id"])))
 
 
 func _on_serve_plate(station_id: StringName) -> void:
-	var res := state.apply_command(CommandProtocol.make_command(
-		CommandProtocol.CommandType.SERVE_ORDER,
-		LOCAL_PLAYER_ID,
-		{"station_id": station_id}
-	))
-	if bool(res["ok"]):
-		status_message = "Order served! +%d pts" % int(res.get("points", 0))
-	else:
-		status_message = "Serve failed: %s" % String(res.get("reason", ""))
-	_refresh_all()
+	_dispatch(CommandProtocol.serve_order(active_player_id, station_id))
 
 
 func _on_clear_plate(station_id: StringName) -> void:
-	state.apply_command(CommandProtocol.make_command(
+	_dispatch(CommandProtocol.make_command(
 		CommandProtocol.CommandType.TRASH_ITEM,
-		LOCAL_PLAYER_ID,
+		active_player_id,
 		{"station_id": station_id}
 	))
 	status_message = "Cleared %s" % String(station_id)
 	audio.play_sfx("pop")
-	_refresh_all()
 
 
 func _on_trash_pressed() -> void:
-	var held_id := state.get_held_item_id(LOCAL_PLAYER_ID)
+	var held_id := state.get_held_item_id(active_player_id)
 	if held_id == -1:
 		status_message = "Hands are already empty."
 		_refresh_all()
 		return
-	state.apply_command(CommandProtocol.trash_item(LOCAL_PLAYER_ID, held_id))
+	_dispatch(CommandProtocol.trash_item(active_player_id, held_id))
 	status_message = "Discarded held item."
 	audio.play_sfx("pop")
-	_refresh_all()
 
 
 func _on_state_changed(event_name: StringName, details: Dictionary) -> void:
@@ -486,13 +586,13 @@ func _on_state_changed(event_name: StringName, details: Dictionary) -> void:
 
 func _refresh_all() -> void:
 	_lbl_score.text = "Score: %d / %d" % [state.score, int(state.level_config.get("target_score", 0))]
-	var held_id := state.get_held_item_id(LOCAL_PLAYER_ID)
+	var held_id := state.get_held_item_id(active_player_id)
 	if held_id != -1 and state.items.has(held_id):
 		var data_id: StringName = state.items[held_id]["data_id"]
-		_lbl_hand.text = "Holding: [ %s ]" % GameCatalog.get_item_name(data_id)
+		_lbl_hand.text = "P%d Holding: [ %s ]" % [active_player_id + 1, GameCatalog.get_item_name(data_id)]
 		_hand_icon.texture = _get_texture(data_id)
 	else:
-		_lbl_hand.text = "Holding: (Empty)"
+		_lbl_hand.text = "P%d Holding: (Empty)" % (active_player_id + 1)
 		_hand_icon.texture = null
 	_lbl_status.text = status_message
 	_rebuild_orders_ui()

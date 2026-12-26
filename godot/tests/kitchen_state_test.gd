@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Headless unit & integration test suite for RushHour Phase 1 Core Loop.
+## Headless unit & integration test suite for RushHour Godot 4 Reboot.
 ## Run: godot --headless --path godot --script res://tests/kitchen_state_test.gd
 
 var _passed: int = 0
@@ -18,8 +18,10 @@ func _init() -> void:
 	_test_trash_item_and_clear_plate()
 	_test_atomic_player_transfer()
 	_test_order_expiration_penalty()
+	_test_command_protocol_json_roundtrip()
+	_test_local_transport_coop_pipeline()
 
-	print("RUSHHOUR_PHASE1_TESTS passed=%d failed=%d" % [_passed, _failed])
+	print("RUSHHOUR_TESTS passed=%d failed=%d" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
 
 
@@ -89,9 +91,7 @@ func _test_plate_and_serve_2_item_egg_toast() -> void:
 	s.apply_command(CommandProtocol.pick_up(0, egg_id))
 	s.apply_command(CommandProtocol.drop_on(0, egg_id, &"plate_1"))
 
-	var serve_res := s.apply_command(CommandProtocol.make_command(
-		CommandProtocol.CommandType.SERVE_ORDER, 0, {"station_id": &"plate_1"}
-	))
+	var serve_res := s.apply_command(CommandProtocol.serve_order(0, &"plate_1"))
 	_assert(bool(serve_res["ok"]) and s.score >= 150, "Egg Toast order should serve and award >= 150 score")
 	_assert(s.stations[&"plate_1"]["plate_contents"].is_empty(), "Plate should clear after serving")
 
@@ -117,9 +117,7 @@ func _test_plate_and_serve_3_item_fish_sandwich() -> void:
 	s.apply_command(CommandProtocol.pick_up(0, salmon_id))
 	s.apply_command(CommandProtocol.drop_on(0, salmon_id, &"plate_1"))
 
-	var serve_res := s.apply_command(CommandProtocol.make_command(
-		CommandProtocol.CommandType.SERVE_ORDER, 0, {"station_id": &"plate_1"}
-	))
+	var serve_res := s.apply_command(CommandProtocol.serve_order(0, &"plate_1"))
 	_assert(bool(serve_res["ok"]) and s.served_count == 1, "Fish Sandwich 3-item order should serve cleanly")
 
 
@@ -128,9 +126,7 @@ func _test_wrong_plate_serve_rejected() -> void:
 	s.spawn_order(&"fried_egg")
 	var rice_id := s.spawn_item(&"rice", 0, true)
 	s.apply_command(CommandProtocol.drop_on(0, rice_id, &"plate_1"))
-	var serve_res := s.apply_command(CommandProtocol.make_command(
-		CommandProtocol.CommandType.SERVE_ORDER, 0, {"station_id": &"plate_1"}
-	))
+	var serve_res := s.apply_command(CommandProtocol.serve_order(0, &"plate_1"))
 	_assert(not bool(serve_res["ok"]) and serve_res["reason"] == "no_matching_order", "Mismatched plate must not serve")
 
 
@@ -162,3 +158,25 @@ func _test_order_expiration_penalty() -> void:
 	s.spawn_order(&"fried_egg")
 	s.tick(40.0)
 	_assert(s.missed_count == 1 and s.score == 70, "Expired order should increment missed_count and deduct 30 score")
+
+
+func _test_command_protocol_json_roundtrip() -> void:
+	var original := CommandProtocol.drop_on(1, 7, &"cut_board_1")
+	var raw := CommandProtocol.serialize(original)
+	var decoded := CommandProtocol.deserialize(raw)
+	_assert(decoded["type"] == int(CommandProtocol.CommandType.DROP_ON), "Decoded type must remain DROP_ON")
+	_assert(decoded["player_id"] == 1, "Decoded player_id must be int 1")
+	_assert(decoded["payload"]["item_id"] == 7, "Decoded item_id must be int 7")
+	_assert(decoded["payload"]["station_id"] == &"cut_board_1", "Decoded station_id must be StringName")
+
+
+func _test_local_transport_coop_pipeline() -> void:
+	var s := _new_state(1)
+	var t := LocalTransport.new()
+	t.command_received.connect(func(cmd: Dictionary): s.apply_command(cmd))
+	t.connect_session("", "TEST")
+	t.send_command(CommandProtocol.make_command(CommandProtocol.CommandType.SPAWN_ITEM, 0, {"data_id": &"salmon"}))
+	var item_id := s.get_held_item_id(0)
+	t.send_command(CommandProtocol.transfer_item(0, item_id, 1))
+	_assert(s.get_held_item_id(0) == -1 and s.get_held_item_id(1) == item_id, "LocalTransport should relay transfer cleanly")
+	t.free()
