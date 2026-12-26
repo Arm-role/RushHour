@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>RushHour — Playable Web Preview</title>
+<title>RushHour — Original Business Logic Web Preview</title>
 <style>
   :root {
     --bg: #141824;
@@ -11,7 +11,7 @@
     --panel-2: #283046;
     --border: #384361;
     --accent: #f4a261;
-    --accent-2: #2ec4b6;
+    --teal: #2ec4b6;
     --danger: #e63946;
     --text: #f1f5f9;
     --muted: #94a3b8;
@@ -24,21 +24,18 @@
   }
   button, select, input {
     font: inherit; color: var(--text); background: var(--panel-2);
-    border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px;
+    border: 1px solid var(--border); border-radius: 10px; padding: 7px 12px;
     cursor: pointer; transition: transform .08s, background .15s, border-color .15s;
   }
   button:hover { background: #333e5c; border-color: var(--accent); }
-  button:active { transform: scale(.97); }
+  button:active { transform: scale(.96); }
   button.primary { background: linear-gradient(135deg, #f4a261, #e76f51); border: none; color: #111; font-weight: 700; }
-  button.primary:hover { filter: brightness(1.08); }
   button.success { background: #2a9d8f; border: none; color: #fff; font-weight: 700; }
-  button.danger { background: #b91c1c; border: none; color: #fff; font-weight: 600; }
+  button.warn { background: #b45309; border: none; color: #fff; font-weight: 600; }
 
-  #title-screen {
-    flex: 1; display: flex; align-items: center; justify-content: center; padding: 20px;
-  }
+  #title-screen { flex: 1; display: flex; align-items: center; justify-content: center; padding: 20px; }
   .title-card {
-    width: 100%; max-width: 560px; background: rgba(31,37,54,.92);
+    width: 100%; max-width: 560px; background: rgba(31,37,54,.94);
     border: 1px solid var(--border); border-radius: 20px; padding: 28px;
     box-shadow: 0 24px 60px rgba(0,0,0,.45); display: flex; flex-direction: column; gap: 14px;
   }
@@ -49,91 +46,118 @@
   .row label { flex: 0 0 auto; color: var(--muted); font-size: 14px; }
 
   #game-screen {
-    display: none; flex: 1; flex-direction: column; max-width: 1280px; width: 100%;
-    margin: 0 auto; padding: 14px 18px 20px; gap: 12px;
+    display: none; flex: 1; flex-direction: column; max-width: 1320px; width: 100%;
+    margin: 0 auto; padding: 12px 16px 18px; gap: 10px;
   }
   .hud {
     display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
-    background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 10px 14px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 9px 14px;
   }
-  .hud-group { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  .pill {
-    background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
-    padding: 6px 12px; font-weight: 700; font-size: 15px;
-  }
+  .hud-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .pill { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 6px 11px; font-weight: 700; font-size: 14px; }
   .pill.score { color: #ffd166; }
+  .pill.quest { color: #a7f3d0; }
   .pill.timer { color: #72efdd; }
   .pill.timer.low { color: #ff6b6b; animation: pulse 1s infinite; }
   @keyframes pulse { 50% { opacity: .55; } }
 
-  .section-title { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin: 2px 0 -4px; }
+  .section-title { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin: 2px 0 -4px; }
 
-  #orders-bar {
-    display: flex; gap: 12px; overflow-x: auto; min-height: 118px; padding-bottom: 4px;
-  }
+  /* Orders Row (Drop target for LinkedPlate -> WareOverOrder) */
+  #orders-bar { display: flex; gap: 12px; overflow-x: auto; min-height: 136px; padding: 2px 0 4px; }
   .order-card {
-    flex: 0 0 230px; background: var(--panel); border: 1px solid var(--border);
+    flex: 0 0 250px; background: var(--panel); border: 2px solid var(--border);
     border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px;
-    position: relative;
+    transition: transform .12s, border-color .15s, box-shadow .15s;
   }
+  .order-card.awaiting { border-style: dashed; border-color: var(--accent); cursor: pointer; }
+  .order-card.awaiting:hover { transform: translateY(-2px); box-shadow: 0 0 18px rgba(244,162,97,.25); }
+  .order-card.drag-over { border-color: var(--teal) !important; background: #203744; transform: scale(1.03); }
+  .order-card.ready-serve { box-shadow: 0 0 20px rgba(46,196,182,.35); }
   .order-head { display: flex; justify-content: space-between; font-weight: 700; font-size: 14px; }
-  .order-head .pts { color: #ffd166; }
-  .order-ings { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .order-ings { display: flex; gap: 5px; flex-wrap: wrap; }
   .ing-chip {
     display: inline-flex; align-items: center; gap: 4px; background: var(--panel-2);
-    border: 1px solid var(--border); border-radius: 8px; padding: 3px 7px; font-size: 12px;
+    border: 1px solid var(--border); border-radius: 8px; padding: 3px 6px; font-size: 12px;
   }
-  .ing-chip img { width: 20px; height: 20px; object-fit: contain; }
-  .bar-track { height: 7px; background: #111622; border-radius: 99px; overflow: hidden; margin-top: auto; }
+  .ing-chip.done { background: #14453d; border-color: #2ec4b6; text-decoration: line-through; opacity: .85; }
+  .ing-chip img { width: 18px; height: 18px; object-fit: contain; }
+  .bar-track { height: 7px; background: #101520; border-radius: 99px; overflow: hidden; margin-top: auto; }
   .bar-fill { height: 100%; background: linear-gradient(90deg, #2ec4b6, #ffd166); transition: width .1s linear; }
   .bar-fill.warn { background: var(--danger); }
 
-  .stations-grid {
-    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; flex: 1;
+  /* Workbench Middle Row: ArrowL | CutBoard | Pan | Linked Plates | Trash | ArrowR */
+  .workbench-row {
+    display: grid; grid-template-columns: 76px 1fr 1fr 1.6fr 120px 76px; gap: 10px; align-items: stretch;
   }
-  @media (max-width: 900px) { .stations-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 1000px) { .workbench-row { grid-template-columns: 1fr 1fr; } }
+  .arrow-zone {
+    background: var(--panel); border: 2px dashed var(--border); border-radius: 14px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    color: var(--muted); font-weight: 700; font-size: 13px; text-align: center; padding: 8px;
+  }
+  .arrow-zone.active { border-color: var(--accent); color: var(--accent); }
+  .arrow-zone.drag-over { background: #2c243a; border-color: var(--teal); color: #fff; }
+
   .station {
     background: var(--panel); border: 2px solid var(--border); border-radius: 16px;
-    padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 8px;
-    cursor: pointer; transition: border-color .15s, background .15s, transform .1s; position: relative;
+    padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 7px;
+    transition: border-color .15s, background .15s, transform .08s;
   }
-  .station:hover { border-color: var(--accent); }
-  .station.drag-over { border-color: #2ec4b6; background: #233347; transform: scale(1.02); }
-  .station.ready { border-color: #2ec4b6; box-shadow: 0 0 18px rgba(46,196,182,.25); }
-  .station h3 { margin: 0; font-size: 14px; letter-spacing: .5px; color: var(--muted); }
-  .station-art {
-    width: 84px; height: 84px; position: relative; display: flex; align-items: center; justify-content: center;
-  }
-  .station-art img.base { width: 78px; height: 78px; object-fit: contain; opacity: .92; }
-  .station-art img.item {
-    position: absolute; width: 58px; height: 58px; object-fit: contain;
-    filter: drop-shadow(0 4px 8px rgba(0,0,0,.5));
-  }
-  .station-status { font-size: 13px; text-align: center; min-height: 36px; color: #e2e8f0; }
-  .station-actions { display: flex; gap: 6px; width: 100%; margin-top: auto; }
-  .station-actions button { flex: 1; padding: 7px 8px; font-size: 13px; }
+  .station.drag-over { border-color: var(--teal); background: #203744; transform: scale(1.02); }
+  .station.working-cut { border-color: var(--accent); cursor: pointer; }
+  .station.working-cut:active { transform: scale(.97); }
+  .station.working-pan { border-color: #f97316; }
+  .station h3 { margin: 0; font-size: 13px; letter-spacing: .5px; color: var(--muted); }
+  .station-art { width: 82px; height: 82px; position: relative; display: flex; align-items: center; justify-content: center; }
+  .station-art img.base { width: 76px; height: 76px; object-fit: contain; }
+  .station-art img.item { position: absolute; width: 54px; height: 54px; object-fit: contain; filter: drop-shadow(0 4px 8px rgba(0,0,0,.55)); }
+  .station-status { font-size: 13px; text-align: center; min-height: 34px; }
 
-  #bins-bar {
-    display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px;
+  /* Linked Plates Area */
+  .plates-panel {
+    background: rgba(31,37,54,.65); border: 1px solid var(--border); border-radius: 16px;
+    padding: 10px; display: flex; flex-direction: column; gap: 8px;
   }
-  @media (max-width: 900px) { #bins-bar { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-  .bin {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
-    padding: 10px 6px; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  .plates-grid { display: flex; gap: 8px; flex-wrap: wrap; flex: 1; align-items: stretch; }
+  .plate-card {
+    flex: 1 1 130px; background: var(--panel); border: 2px solid var(--border); border-radius: 12px;
+    padding: 8px; display: flex; flex-direction: column; align-items: center; gap: 5px;
     cursor: grab; transition: transform .1s, border-color .15s;
   }
-  .bin:hover { border-color: var(--accent); transform: translateY(-2px); }
-  .bin:active { cursor: grabbing; }
-  .bin img { width: 46px; height: 46px; object-fit: contain; pointer-events: none; }
-  .bin span { font-size: 13px; font-weight: 600; }
+  .plate-card:active { cursor: grabbing; }
+  .plate-card.drag-over { background: #203744; transform: scale(1.03); }
+  .plate-card.complete { box-shadow: 0 0 18px rgba(46,196,182,.4); }
+  .plate-card .p-head { font-size: 12px; font-weight: 700; }
+  .plate-card .p-items { font-size: 11px; text-align: center; color: #cbd5e1; min-height: 26px; }
+
+  /* Loose Launched Items Tray (OrderCreator + ItemLauncherService) */
+  .tray-panel {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+    padding: 12px; min-height: 124px; display: flex; flex-direction: column; gap: 8px;
+  }
+  #loose-tray { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; min-height: 82px; }
+  .loose-item {
+    background: var(--panel-2); border: 2px solid var(--border); border-radius: 12px;
+    padding: 8px 10px; display: flex; flex-direction: column; align-items: center; gap: 4px;
+    cursor: grab; min-width: 86px; transition: transform .1s, border-color .15s;
+    animation: launchBounce .35s cubic-bezier(.22,1.28,.36,1);
+  }
+  .loose-item:hover { border-color: var(--accent); transform: translateY(-3px); }
+  .loose-item.selected { border-color: var(--teal); box-shadow: 0 0 14px rgba(46,196,182,.45); transform: translateY(-4px); }
+  .loose-item img { width: 44px; height: 44px; object-fit: contain; pointer-events: none; }
+  .loose-item span { font-size: 12px; font-weight: 600; text-align: center; }
+  .loose-item small { font-size: 10px; color: var(--muted); }
+  @keyframes launchBounce {
+    0% { opacity: 0; transform: translateY(28px) scale(.75); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+  }
 
   .footer {
     display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
-    background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 10px 14px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 8px 14px;
   }
-  .hand-box { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
-  .hand-box img { width: 36px; height: 36px; object-fit: contain; display: none; }
-  #status-msg { color: #a8dadc; font-size: 14px; }
+  #status-msg { color: #a8dadc; font-size: 14px; font-weight: 500; }
 
   .modal-backdrop {
     position: fixed; inset: 0; background: rgba(10,13,22,.78);
@@ -141,19 +165,19 @@
   }
   .modal {
     background: var(--panel); border: 1px solid var(--border); border-radius: 18px;
-    padding: 24px; max-width: 480px; width: 100%; text-align: center;
+    padding: 24px; max-width: 520px; width: 100%; text-align: center;
     display: flex; flex-direction: column; gap: 14px; box-shadow: 0 24px 60px rgba(0,0,0,.5);
   }
   .modal h2 { margin: 0; color: var(--accent); }
-  .modal ul { text-align: left; color: #cbd5e1; line-height: 1.6; margin: 0; padding-left: 20px; }
+  .modal ul { text-align: left; color: #cbd5e1; line-height: 1.65; margin: 0; padding-left: 20px; font-size: 14px; }
 
   .float-pop {
-    position: fixed; pointer-events: none; font-weight: 800; font-size: 22px; color: #ffd166;
-    text-shadow: 0 2px 10px rgba(0,0,0,.7); z-index: 100; animation: floatUp .9s ease-out forwards;
+    position: fixed; pointer-events: none; font-weight: 800; font-size: 24px; color: #ffd166;
+    text-shadow: 0 2px 10px rgba(0,0,0,.75); z-index: 100; animation: floatUp .95s ease-out forwards;
   }
   @keyframes floatUp {
     0% { opacity: 1; transform: translateY(0) scale(1); }
-    100% { opacity: 0; transform: translateY(-48px) scale(1.15); }
+    100% { opacity: 0; transform: translateY(-50px) scale(1.15); }
   }
 </style>
 </head>
@@ -162,13 +186,13 @@
 <div id="title-screen">
   <div class="title-card">
     <h1>RUSHHOUR</h1>
-    <p class="sub">Godot 4 Reboot — Web Preview (Real Sprites &amp; Audio)</p>
+    <p class="sub">Original FixCodeLayer Business Logic — Godot 4 Reboot Web Preview</p>
     <div class="row">
       <label for="title-level">ด่านเริ่มต้น:</label>
       <select id="title-level"></select>
     </div>
     <button class="primary" id="btn-solo">Play Solo (Offline)</button>
-    <button id="btn-2p">Play 2P Co-op Sandbox (สลับ P1 / P2 + Arrow Transport)</button>
+    <button id="btn-2p">Play 2P Co-op Sandbox (สลับ P1 / P2 + Arrow L/R)</button>
     <div style="border-top:1px solid var(--border); padding-top:12px; display:flex; flex-direction:column; gap:8px;">
       <div style="font-size:13px; color:var(--muted);">Online Co-op (เชื่อมต่อกับ <code>server/relay_server.mjs</code>)</div>
       <div class="row">
@@ -185,40 +209,43 @@
     <div class="hud-group">
       <button id="btn-menu">← Menu</button>
       <select id="hud-level"></select>
-      <span class="pill score" id="hud-score">Score: 0 / 250</span>
-      <span class="pill timer" id="hud-timer">02:00</span>
+      <span class="pill quest" id="hud-quest">Orders: 0 / 5</span>
+      <span class="pill score" id="hud-score">Score: 0</span>
+      <span class="pill timer" id="hud-timer">01:40</span>
       <span class="pill" id="hud-net" style="color:#ffd166;">SOLO</span>
     </div>
     <div class="hud-group">
-      <button id="btn-switch-p" style="display:none;">Control: P1</button>
-      <button id="btn-help">? วิธีเล่น</button>
+      <button id="btn-switch-p" style="display:none;">View: P1</button>
+      <button id="btn-help">? กติกาต้นฉบับ</button>
       <button id="btn-restart">Restart</button>
       <button id="btn-mute">Audio: ON</button>
     </div>
   </div>
 
-  <div class="section-title">Active Orders (เสิร์ฟให้ทันเวลาเพื่อรับโบนัสทิป!)</div>
+  <div class="section-title">1. Active Orders — คลิกออเดอร์เพื่อเสกจาน (Spawn Plate) แล้วลากจานที่จัดครบมาวางทับออเดอร์เพื่อเสิร์ฟ</div>
   <div id="orders-bar"></div>
 
-  <div class="section-title">Kitchen Stations (ลากวัตถุดิบมาวาง หรือ คลิกเพื่อหยิบ/วาง)</div>
-  <div class="stations-grid" id="stations-grid"></div>
+  <div class="section-title">2. Kitchen Workbench — เขียงกดหั่น 5 ครั้ง | กระทะรอเวลาสุก | จานผูกกับออเดอร์ | ลากออกซ้าย/ขวาเพื่อส่งเพื่อน</div>
+  <div class="workbench-row" id="workbench-row"></div>
 
-  <div class="section-title">Ingredient Bins (7 วัตถุดิบ — Salmon ลงได้ทั้ง CutBoard และ Pan!)</div>
-  <div id="bins-bar"></div>
+  <div class="tray-panel">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <div class="section-title" style="margin:0;">3. Workbench Items — วัตถุดิบ + ของหลอก (Decoys) ที่เด้งขึ้นมาพร้อมออเดอร์ (ลาก หรือ คลิกเลือกแล้วกดวาง)</div>
+      <span id="selected-hint" style="font-size:12px; color:#2ec4b6;"></span>
+    </div>
+    <div id="loose-tray"></div>
+  </div>
 
   <div class="footer">
-    <div class="hand-box">
-      <img id="hand-img" alt="" />
-      <span id="hand-lbl">P1 Holding: (Empty)</span>
-    </div>
-    <div id="status-msg">ลากหรือคลิกวัตถุดิบด้านล่างเพื่อเริ่มทำอาหาร!</div>
+    <div id="status-msg">คลิกที่การ์ด Order ด้านบนเพื่อรับออเดอร์และเสกจาน (Linked Plate) ก่อนเริ่มจัดจาน!</div>
+    <div style="font-size:12px; color:var(--muted);">Tip: Salmon → เขียง (กด 5 ครั้ง) → SalmonSlide → กระทะ (5 วิ) → FriedSalmon</div>
   </div>
 </div>
 
 <div class="modal-backdrop" id="end-modal">
   <div class="modal">
     <h2 id="end-title">LEVEL CLEAR!</h2>
-    <p id="end-stats" style="margin:0; font-size:18px;"></p>
+    <p id="end-stats" style="margin:0; font-size:17px;"></p>
     <div class="row">
       <button id="btn-play-again">Play Again</button>
       <button class="primary" id="btn-next-lvl">Next Level →</button>
@@ -228,13 +255,14 @@
 
 <div class="modal-backdrop" id="help-modal">
   <div class="modal">
-    <h2>วิธีเล่น RushHour</h2>
+    <h2>กติกาต้นฉบับของ RushHour (FixCodeLayer)</h2>
     <ul>
-      <li><b>ลาก (Drag &amp; Drop)</b> หรือ <b>คลิก</b> วัตถุดิบด้านล่างไปวางบน <b>CutBoard</b> (หั่น: เห็ด, แซลมอน, มะเขือเทศ) หรือ <b>Pan</b> (ทอด: ขนมปัง, ไข่, ข้าว, แซลมอน, กุ้ง)</li>
-      <li><b>Salmon พิเศษ:</b> ลง CutBoard ได้ <i>Sliced Salmon</i> (สำหรับซูชิ/ซาชิมิ) หรือลง Pan ได้ <i>Salmon Steak</i></li>
-      <li><b>Rice (ข้าว)</b> วางลง <b>Plate</b> ได้เลย หรือเอาลง <b>Pan</b> เพื่อทำ <i>Fried Rice</i></li>
-      <li>เมื่อวัตถุดิบสุกแล้ว ลาก/คลิกมาวางรวมบน <b>Plate</b> ให้ตรงกับ <b>Active Order</b> แล้วกด <b>Serve</b>!</li>
-      <li>ในโหมด <b>2P Co-op</b> กด <b>Arrow Transport →</b> เพื่อโอนของในมือให้คู่หูได้ทันที</li>
+      <li><b>ไม่มีถังวัตถุดิบไม่จำกัด:</b> ทุกครั้งที่ออเดอร์เข้า เกมจะเด้งวัตถุดิบจริง + <b>วัตถุดิบหลอก (Decoys)</b> ขึ้นมาบนโต๊ะ (ลากของที่ไม่ใช้ทิ้งลงถังขยะได้)</li>
+      <li><b>1) กดรับออเดอร์ (AwaitingActivation → SpawnPlate):</b> คลิกการ์ด Order เพื่อเสก <b>จานที่ผูกกับออเดอร์นั้น (Linked Plate)</b> สีขอบเดียวกัน</li>
+      <li><b>2) เขียง (CutBoard — RepetitiveAction):</b> ลาก เห็ด / แซลมอน / มะเขือเทศ ลงเขียง แล้ว<b>คลิกย้ำ 5 ครั้ง</b> เพื่อหั่นจนเสร็จ (ของสุกจะเด้งลงโต๊ะอัตโนมัติ)</li>
+      <li><b>3) กระทะ (Pan — TimeCooking):</b> ลาก ขนมปัง (10 วิ) / ไข่ (5 วิ) / ข้าว (5 วิ) / กุ้ง (5 วิ) / <b>SalmonSlide (5 วิ)</b> ลงกระทะ รอสุกแล้วเด้งลงโต๊ะอัตโนมัติ</li>
+      <li><b>4) จัดจาน &amp; เสิร์ฟ (WareOverOrder):</b> ลากของสุกลง <b>Linked Plate</b> ให้ครบ แล้ว<b>ลากจานไปวางทับการ์ด Order ของมันเอง</b> เพื่อรับ +200 คะแนน!</li>
+      <li><b>เป้าหมายด่าน:</b> เสิร์ฟให้ครบ <b>RequestCount</b> (ด่าน 1–3 = 5 จาน, ด่าน 4–5 = 10 จาน, ด่าน 6 = 15 จาน, ด่าน 7 = 20 จาน) ภายใน <b>100 วินาที</b></li>
     </ul>
     <button class="primary" id="btn-close-help">เข้าใจแล้ว ลุยเลย!</button>
   </div>
@@ -277,69 +305,75 @@ const AUDIO_URLS = {
   end_game: `${ASSET_BASE}/Audio/endGame.mp3`,
 };
 
+const ORDER_COLORS = ['#f4a261', '#2ec4b6', '#a78bfa', '#f472b6', '#38bdf8'];
+const TOOL = { PAN: 1, CUT_BOARD: 2, PLATE: 3 };
+
 const ITEMS = {
-  bread: { name: 'Bread', plateable: false },
-  egg: { name: 'Egg', plateable: false },
-  mushroom: { name: 'Mushroom', plateable: false },
-  rice: { name: 'Rice', plateable: true },
-  salmon: { name: 'Salmon', plateable: false },
-  shrimp: { name: 'Shrimp', plateable: false },
-  tomato: { name: 'Tomato', plateable: false },
-  mushroom_slide: { name: 'Sliced Mushroom', plateable: true },
-  salmon_slide: { name: 'Sliced Salmon', plateable: true },
-  tomato_slide: { name: 'Sliced Tomato', plateable: true },
-  bread_cook: { name: 'Toast', plateable: true },
-  egg_star: { name: 'Fried Egg', plateable: true },
-  fried_rice: { name: 'Fried Rice', plateable: true },
-  fried_salmon: { name: 'Salmon Steak', plateable: true },
-  fried_shrimp: { name: 'Grilled Shrimp', plateable: true },
+  bread: { name: 'Bread', hint: 'Pan 10s' },
+  egg: { name: 'Egg', hint: 'Pan 5s' },
+  mushroom: { name: 'Mushroom', hint: 'Cut 5x' },
+  rice: { name: 'Rice', hint: 'Plate / Pan 5s' },
+  salmon: { name: 'Salmon', hint: 'Cut 5x' },
+  shrimp: { name: 'Shrimp', hint: 'Pan 5s' },
+  tomato: { name: 'Tomato', hint: 'Cut 5x' },
+  mushroom_slide: { name: 'MushroomSlide', hint: 'Plate' },
+  salmon_slide: { name: 'SalmonSlide', hint: 'Plate / Pan 5s' },
+  tomato_slide: { name: 'TomatoSlide', hint: 'Plate' },
+  bread_cook: { name: 'BreadCook', hint: 'Plate' },
+  egg_star: { name: 'EggStar', hint: 'Plate' },
+  fried_rice: { name: 'FriedRice', hint: 'Plate' },
+  fried_salmon: { name: 'FriedSalmon', hint: 'Plate' },
+  fried_shrimp: { name: 'FriedShrimp', hint: 'Plate' },
 };
 
-const RAW_IDS = ['bread','egg','mushroom','rice','salmon','shrimp','tomato'];
-
-const PROCESS_RULES = {
-  cut_board: {
-    mushroom: { result: 'mushroom_slide', duration: 1.6 },
-    salmon: { result: 'salmon_slide', duration: 1.8 },
-    tomato: { result: 'tomato_slide', duration: 1.4 },
-  },
-  pan: {
-    bread: { result: 'bread_cook', duration: 1.8 },
-    egg: { result: 'egg_star', duration: 2.0 },
-    rice: { result: 'fried_rice', duration: 2.2 },
-    salmon: { result: 'fried_salmon', duration: 2.5 },
-    shrimp: { result: 'fried_shrimp', duration: 2.2 },
-  },
+// Exact Unity FoodData.foodState
+const FOOD_STATES = {
+  bread: { tool: TOOL.PAN, timer: 10, result: 'bread_cook' },
+  egg: { tool: TOOL.PAN, timer: 5, result: 'egg_star' },
+  mushroom: { tool: TOOL.CUT_BOARD, timer: 5, result: 'mushroom_slide' },
+  rice: { tool: TOOL.PAN, timer: 5, result: 'fried_rice' },
+  salmon: { tool: TOOL.CUT_BOARD, timer: 5, result: 'salmon_slide' },
+  salmon_slide: { tool: TOOL.PAN, timer: 5, result: 'fried_salmon' },
+  shrimp: { tool: TOOL.PAN, timer: 5, result: 'fried_shrimp' },
+  tomato: { tool: TOOL.CUT_BOARD, timer: 5, result: 'tomato_slide' },
 };
 
+// Exact Unity Menus (_FoodRequest, _FoodSpanw, _OtherFoodSpawn, Score=200, TimeLimit=30)
 const RECIPES = {
-  fried_egg: { name: 'Fried Egg', ingredients: ['egg_star'], score: 80, time_limit: 35 },
-  grilled_shrimp: { name: 'Grilled Shrimp', ingredients: ['fried_shrimp'], score: 90, time_limit: 35 },
-  salmon_steak: { name: 'Salmon Steak', ingredients: ['fried_salmon'], score: 100, time_limit: 38 },
-  mushroom_slide_dish: { name: 'Sliced Mushroom', ingredients: ['mushroom_slide'], score: 70, time_limit: 32 },
-  salmon_slide_dish: { name: 'Salmon Sashimi', ingredients: ['salmon_slide'], score: 90, time_limit: 35 },
-  tomato_slide_dish: { name: 'Sliced Tomato', ingredients: ['tomato_slide'], score: 70, time_limit: 32 },
-  egg_toast: { name: 'Egg Toast', ingredients: ['bread_cook','egg_star'], score: 150, time_limit: 45 },
-  mushroom_fried_rice: { name: 'Mushroom Fried Rice', ingredients: ['fried_rice','mushroom_slide'], score: 160, time_limit: 48 },
-  mushroom_omelette: { name: 'Mushroom Omelette', ingredients: ['egg_star','mushroom_slide'], score: 150, time_limit: 45 },
-  omelette_rice: { name: 'Omelette Rice', ingredients: ['egg_star','rice'], score: 140, time_limit: 42 },
-  salmon_rice_bowl: { name: 'Salmon Rice Bowl', ingredients: ['fried_salmon','rice'], score: 160, time_limit: 45 },
-  salmon_sushi: { name: 'Salmon Sushi', ingredients: ['salmon_slide','rice'], score: 150, time_limit: 45 },
-  shrimp_rice_bowl: { name: 'Shrimp Rice Bowl', ingredients: ['fried_shrimp','rice'], score: 155, time_limit: 45 },
-  veggie_salad: { name: 'Veggie Salad', ingredients: ['mushroom_slide','tomato_slide'], score: 140, time_limit: 42 },
-  fish_sandwich: { name: 'Fish Sandwich', ingredients: ['bread_cook','fried_salmon','tomato_slide'], score: 240, time_limit: 58 },
-  shrimp_fried_rice: { name: 'Shrimp Fried Rice', ingredients: ['fried_rice','fried_shrimp','egg_star'], score: 250, time_limit: 60 },
+  fried_egg: { name: 'Fried Egg', request: ['egg_star'], food_spawn: ['egg'], other_spawn: ['bread','tomato'], score: 200, time_limit: 30 },
+  grilled_shrimp: { name: 'Grilled Shrimp', request: ['fried_shrimp'], food_spawn: ['shrimp'], other_spawn: ['mushroom'], score: 200, time_limit: 30 },
+  salmon_steak: { name: 'Salmon Steak', request: ['fried_salmon'], food_spawn: ['salmon'], other_spawn: ['tomato'], score: 200, time_limit: 30 },
+  mushroom_slide_dish: { name: 'Mushroom Slide', request: ['mushroom_slide'], food_spawn: ['mushroom'], other_spawn: ['egg'], score: 200, time_limit: 30 },
+  salmon_slide_dish: { name: 'Salmon Slide', request: ['salmon_slide'], food_spawn: ['salmon'], other_spawn: ['bread'], score: 200, time_limit: 30 },
+  tomato_slide_dish: { name: 'Tomato Slide', request: ['tomato_slide'], food_spawn: ['tomato'], other_spawn: ['shrimp'], score: 200, time_limit: 30 },
+  egg_toast: { name: 'Egg Toast', request: ['egg_star','bread_cook'], food_spawn: ['egg','bread'], other_spawn: ['mushroom'], score: 200, time_limit: 30 },
+  mushroom_fried_rice: { name: 'Mushroom Fried Rice', request: ['fried_rice','mushroom_slide'], food_spawn: ['rice','mushroom'], other_spawn: ['tomato'], score: 200, time_limit: 30 },
+  mushroom_omelette: { name: 'Mushroom Omelette', request: ['egg_star','mushroom_slide'], food_spawn: ['egg','mushroom'], other_spawn: ['bread'], score: 200, time_limit: 30 },
+  omelette_rice: { name: 'Omelette Rice', request: ['egg_star','rice'], food_spawn: ['egg','rice'], other_spawn: ['shrimp'], score: 200, time_limit: 30 },
+  salmon_rice_bowl: { name: 'Salmon Rice Bowl', request: ['fried_salmon','rice'], food_spawn: ['salmon','rice'], other_spawn: ['mushroom'], score: 200, time_limit: 30 },
+  salmon_sushi: { name: 'Salmon Sushi', request: ['salmon_slide','rice'], food_spawn: ['salmon','rice'], other_spawn: ['egg'], score: 200, time_limit: 30 },
+  shrimp_rice_bowl: { name: 'Shrimp Rice Bowl', request: ['fried_shrimp','rice'], food_spawn: ['shrimp','rice'], other_spawn: ['tomato'], score: 200, time_limit: 30 },
+  veggie_salad: { name: 'Veggie Salad', request: ['mushroom_slide','tomato_slide'], food_spawn: ['mushroom','tomato'], other_spawn: ['bread'], score: 200, time_limit: 30 },
+  fish_sandwich: { name: 'Fish Sandwich', request: ['bread_cook','fried_salmon','tomato_slide','bread_cook'], food_spawn: ['bread','bread','salmon','tomato'], other_spawn: ['mushroom'], score: 200, time_limit: 30 },
+  shrimp_fried_rice: { name: 'Shrimp Fried Rice', request: ['fried_rice','fried_shrimp','egg_star'], food_spawn: ['rice','shrimp','egg'], other_spawn: ['tomato'], score: 200, time_limit: 30 },
 };
 
+// Exact Unity Level1..Level7 (MaxGameTime=100, RequestCount=5,5,5,10,10,15,20)
 const LEVELS = [
-  { level: 1, name: 'Level 1 — Prep Basics', duration: 120, target_score: 250, spawn_interval: 11, max_orders: 3, recipes: ['fried_egg','tomato_slide_dish','mushroom_slide_dish'] },
-  { level: 2, name: 'Level 2 — Grill & Slice', duration: 135, target_score: 350, spawn_interval: 10.5, max_orders: 3, recipes: ['grilled_shrimp','salmon_steak','salmon_slide_dish','fried_egg'] },
-  { level: 3, name: 'Level 3 — Breakfast Rush', duration: 150, target_score: 450, spawn_interval: 10, max_orders: 4, recipes: ['egg_toast','mushroom_omelette','veggie_salad'] },
-  { level: 4, name: 'Level 4 — Rice Bowls', duration: 150, target_score: 520, spawn_interval: 9.5, max_orders: 4, recipes: ['omelette_rice','salmon_rice_bowl','shrimp_rice_bowl','salmon_sushi'] },
-  { level: 5, name: 'Level 5 — Wok & Salad', duration: 165, target_score: 600, spawn_interval: 9, max_orders: 4, recipes: ['mushroom_fried_rice','veggie_salad','salmon_sushi','egg_toast'] },
-  { level: 6, name: 'Level 6 — Chef Specials', duration: 180, target_score: 720, spawn_interval: 8.5, max_orders: 4, recipes: ['fish_sandwich','shrimp_fried_rice','salmon_rice_bowl','egg_toast'] },
-  { level: 7, name: 'Level 7 — Peak RushHour', duration: 180, target_score: 850, spawn_interval: 8, max_orders: 5, recipes: ['fish_sandwich','shrimp_fried_rice','mushroom_fried_rice','salmon_sushi','veggie_salad','egg_toast'] },
+  { level: 1, name: 'Level 1 (5 Orders / 100s)', max_game_time: 100, request_count: 5, recipes: ['fried_egg','mushroom_slide_dish','tomato_slide_dish','salmon_slide_dish'] },
+  { level: 2, name: 'Level 2 (5 Orders / 100s)', max_game_time: 100, request_count: 5, recipes: ['grilled_shrimp','salmon_steak','fried_egg','salmon_slide_dish'] },
+  { level: 3, name: 'Level 3 (5 Orders / 100s)', max_game_time: 100, request_count: 5, recipes: ['egg_toast','mushroom_omelette','veggie_salad','omelette_rice'] },
+  { level: 4, name: 'Level 4 (10 Orders / 100s)', max_game_time: 100, request_count: 10, recipes: ['egg_toast','omelette_rice','salmon_rice_bowl','salmon_sushi','shrimp_rice_bowl','veggie_salad'] },
+  { level: 5, name: 'Level 5 (10 Orders / 100s)', max_game_time: 100, request_count: 10, recipes: ['mushroom_fried_rice','salmon_sushi','veggie_salad','egg_toast','salmon_rice_bowl'] },
+  { level: 6, name: 'Level 6 (15 Orders / 100s)', max_game_time: 100, request_count: 15, recipes: ['fish_sandwich','shrimp_fried_rice','salmon_rice_bowl','egg_toast','mushroom_fried_rice'] },
+  { level: 7, name: 'Level 7 (20 Orders / 100s)', max_game_time: 100, request_count: 20, recipes: ['fish_sandwich','shrimp_fried_rice','mushroom_fried_rice','salmon_sushi','veggie_salad','egg_toast'] },
 ];
+
+function getLevelCfg(n) {
+  if (n <= LEVELS.length) return LEVELS[Math.max(0, n - 1)];
+  const extra = (n - LEVELS.length) * 3;
+  return { ...LEVELS[LEVELS.length - 1], level: n, name: `Level ${n} Endless (${20 + extra} Orders)`, request_count: 20 + extra };
+}
 
 let muted = false;
 let bgmAudio = null;
@@ -350,262 +384,495 @@ function playSfx(name) {
 function playBgm(name) {
   if (bgmAudio) { bgmAudio.pause(); bgmAudio = null; }
   if (muted || !AUDIO_URLS[name]) return;
-  try { bgmAudio = new Audio(AUDIO_URLS[name]); bgmAudio.loop = true; bgmAudio.volume = 0.25; bgmAudio.play().catch(() => {}); } catch {}
+  try { bgmAudio = new Audio(AUDIO_URLS[name]); bgmAudio.loop = true; bgmAudio.volume = 0.22; bgmAudio.play().catch(() => {}); } catch {}
 }
 
 let sessionMode = 'solo';
 let activePlayer = 0;
 let ws = null;
 let state = null;
+let selectedItemId = -1;
+let selectedPlateId = -1;
 let lastFrame = performance.now();
 
 function newState(levelNum) {
-  const cfg = LEVELS[Math.max(0, Math.min(LEVELS.length - 1, levelNum - 1))];
+  const cfg = getLevelCfg(levelNum);
   return {
-    level: cfg.level, cfg, nextItemId: 1, nextOrderId: 1,
-    score: 0, served: 0, missed: 0, timeRemaining: cfg.duration, spawnCooldown: 0.5,
-    gameOver: false, victory: false, items: {}, orders: {}, hands: {},
-    stations: {
-      cut_board_1: { id: 'cut_board_1', title: 'CUT BOARD', type: 'cut_board', itemId: -1, plate: [] },
-      pan_1: { id: 'pan_1', title: 'FRYING PAN', type: 'pan', itemId: -1, plate: [] },
-      plate_1: { id: 'plate_1', title: 'PLATE 1', type: 'plate', itemId: -1, plate: [] },
-      plate_2: { id: 'plate_2', title: 'PLATE 2', type: 'plate', itemId: -1, plate: [] },
+    level: cfg.level, cfg,
+    nextItemId: 1, nextOrderId: 1, nextPlateId: 1,
+    totalScore: 0, completedOrders: 0, failedOrders: 0,
+    timeRemaining: cfg.max_game_time,
+    spawnCooldown: 0.2,
+    gameOver: false, victory: false,
+    items: {}, orders: {}, plates: {},
+    tools: {
+      cut_board_1: { id: 'cut_board_1', title: 'CUT BOARD (กด 5 ครั้ง)', type: TOOL.CUT_BOARD, working: false, source: '', result: '', count: 0, required: 0, owner: 0 },
+      pan_1: { id: 'pan_1', title: 'FRYING PAN (รอเวลาสุก)', type: TOOL.PAN, working: false, source: '', result: '', count: 0, required: 0, owner: 0 },
     },
   };
 }
 
-function getHeld(pid) { return state.hands[pid] ?? -1; }
-function spawnOrder() {
-  const pool = state.cfg.recipes;
-  const rid = pool[Math.floor(Math.random() * pool.length)];
-  const r = RECIPES[rid];
-  const oid = state.nextOrderId++;
-  state.orders[oid] = { id: oid, recipe_id: rid, name: r.name, ingredients: [...r.ingredients], score: r.score, time_limit: r.time_limit, time_left: r.time_limit };
-}
-function matchRecipe(plate, rid) {
-  const req = RECIPES[rid].ingredients;
-  if (plate.length !== req.length) return false;
-  return [...plate].sort().join('|') === [...req].sort().join('|');
-}
 function setStatus(msg) { document.getElementById('status-msg').textContent = msg; }
 function floatPop(text) {
   const el = document.createElement('div');
   el.className = 'float-pop'; el.textContent = text;
-  el.style.left = `${window.innerWidth * 0.5 - 40}px`; el.style.top = `${window.innerHeight * 0.35}px`;
+  el.style.left = `${window.innerWidth * 0.5 - 50}px`; el.style.top = `${window.innerHeight * 0.28}px`;
   document.body.appendChild(el); setTimeout(() => el.remove(), 950);
 }
-function dispatch(cmd) {
-  if (sessionMode === 'online_ws' && ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ kind: 'cmd', ...cmd }));
-  else applyCommand(cmd);
+
+function spawnLooseItem(dataId, ownerId) {
+  const id = state.nextItemId++;
+  state.items[id] = { id, data_id: dataId, owner: ownerId };
+  return id;
 }
+
+function createOrder(ownerId = 0) {
+  const pool = state.cfg.recipes;
+  const rid = pool[Math.floor(Math.random() * pool.length)];
+  const menu = RECIPES[rid];
+  const oid = state.nextOrderId++;
+  state.orders[oid] = {
+    id: oid, recipe_id: rid, name: menu.name,
+    color: ORDER_COLORS[(oid - 1) % ORDER_COLORS.length],
+    required: [...menu.request], collected: [],
+    score: menu.score, time_limit: menu.time_limit, time_left: menu.time_limit,
+    phase: 'AWAITING', linkedPlateId: -1, owner: ownerId,
+  };
+  // OrderCreator: launch required raw ingredients + decoys onto workbench!
+  for (const r of menu.food_spawn) spawnLooseItem(r, ownerId);
+  for (const d of menu.other_spawn) spawnLooseItem(d, ownerId);
+}
+
+function dispatch(cmd) {
+  if (sessionMode === 'online_ws' && ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ kind: 'cmd', ...cmd }));
+  } else {
+    applyCommand(cmd);
+  }
+}
+
+function completeTool(st) {
+  const res = st.result; const owner = st.owner;
+  st.working = false; st.source = ''; st.result = ''; st.count = 0; st.required = 0;
+  spawnLooseItem(res, owner);
+  playSfx('cooked_finish');
+  setStatus(`${ITEMS[res].name} สุกแล้ว! เด้งลงโต๊ะเรียบร้อย`);
+}
+
+function endGame(victory) {
+  state.gameOver = true; state.victory = victory;
+  playSfx('end_game');
+  document.getElementById('end-title').textContent = victory ? 'LEVEL CLEAR!' : 'TIME UP!';
+  document.getElementById('end-stats').textContent = `Orders: ${state.completedOrders} / ${state.cfg.request_count}  |  Score: ${state.totalScore}  |  Failed: ${state.failedOrders}`;
+  document.getElementById('btn-next-lvl').style.display = victory ? '' : 'none';
+  document.getElementById('end-modal').style.display = 'flex';
+}
+
 function applyCommand(cmd) {
   if (!state || state.gameOver) return;
   const pid = cmd.player_id ?? 0;
   const p = cmd.payload || {};
   switch (cmd.type) {
-    case 0: {
-      if (getHeld(pid) !== -1) { setStatus('มือไม่ว่าง! วางหรือทิ้งของในมือก่อน'); return; }
-      const id = state.nextItemId++;
-      state.items[id] = { id, data_id: p.data_id, held_by: pid, station_id: '', processing: false, progress: 0, duration: 0, result_id: '' };
-      state.hands[pid] = id; playSfx('pop'); setStatus(`หยิบ ${ITEMS[p.data_id].name}`); break;
+    case 0: { // ACTIVATE_ORDER -> SpawnPlate
+      const ord = state.orders[p.order_id];
+      if (!ord || ord.phase !== 'AWAITING') return;
+      const plateId = state.nextPlateId++;
+      state.plates[plateId] = { id: plateId, orderId: ord.id, color: ord.color, contents: [] };
+      ord.linkedPlateId = plateId; ord.phase = 'ASSEMBLING';
+      playSfx('pop');
+      setStatus(`รับออเดอร์ #${ord.id} (${ord.name}) — เสก Plate #${plateId} เรียบร้อย!`);
+      break;
     }
-    case 1: {
-      if (getHeld(pid) !== -1) { setStatus('มือไม่ว่าง!'); return; }
-      const it = state.items[p.item_id];
-      if (!it || it.processing) { setStatus('ยังทำอาหารไม่เสร็จ รอสักครู่!'); return; }
-      if (it.station_id && state.stations[it.station_id]) state.stations[it.station_id].itemId = -1;
-      it.station_id = ''; it.held_by = pid; state.hands[pid] = it.id; playSfx('pop'); setStatus(`หยิบ ${ITEMS[it.data_id].name}`); break;
+    case 1: { // DROP_FOOD_TOOL (FoodOverTool)
+      const it = state.items[p.item_id]; const st = state.tools[p.station_id];
+      if (!it || !st) return;
+      if (st.working) { setStatus(`${st.title} กำลังทำงานอยู่!`); return; }
+      const fs = FOOD_STATES[it.data_id];
+      if (!fs || fs.tool !== st.type) { setStatus(`${ITEMS[it.data_id].name} ใช้กับ ${st.title} ไม่ได้!`); return; }
+      st.working = true; st.source = it.data_id; st.result = fs.result;
+      st.count = 0; st.required = fs.timer; st.owner = pid;
+      delete state.items[it.id];
+      if (selectedItemId === it.id) selectedItemId = -1;
+      playSfx(st.type === TOOL.CUT_BOARD ? 'pop' : 'frying');
+      setStatus(st.type === TOOL.CUT_BOARD
+        ? `วาง ${ITEMS[st.source].name} บนเขียงแล้ว — คลิกเขียง ${st.required} ครั้งเพื่อหั่น!`
+        : `ทอด ${ITEMS[st.source].name} บนกระทะ (${st.required} วินาที)...`);
+      break;
     }
-    case 2: {
-      const it = state.items[p.item_id]; const st = state.stations[p.station_id];
-      if (!it || !st || it.held_by !== pid) return;
-      if (st.type === 'plate') {
-        if (!ITEMS[it.data_id].plateable) { setStatus(`${ITEMS[it.data_id].name} ต้องหั่นหรือทอดก่อนลงจาน!`); return; }
-        if (st.plate.length >= 4) { setStatus('จานเต็มแล้ว (สูงสุด 4 อย่าง)'); return; }
-        st.plate.push(it.data_id); state.hands[pid] = -1; delete state.items[it.id];
-        playSfx('pop'); setStatus(`จัด ${ITEMS[it.data_id].name} ลง ${st.title}`);
+    case 2: { // TOOL_ACTION (RepetitiveAction_Work click)
+      const st = state.tools[p.station_id];
+      if (!st || !st.working || st.type !== TOOL.CUT_BOARD) return;
+      st.count++;
+      playSfx('cutting');
+      if (st.count >= st.required) completeTool(st);
+      else setStatus(`หั่น ${ITEMS[st.source].name} (${st.count}/${st.required})`);
+      break;
+    }
+    case 3: { // TOOL_CANCEL
+      const st = state.tools[p.station_id];
+      if (!st || !st.working) return;
+      const raw = st.source; const owner = st.owner;
+      st.working = false; st.source = ''; st.result = ''; st.count = 0; st.required = 0;
+      spawnLooseItem(raw, owner);
+      playSfx('pop');
+      setStatus(`ยกเลิกและคืน ${ITEMS[raw].name} ลงโต๊ะ`);
+      break;
+    }
+    case 4: { // DROP_FOOD_PLATE (FoodOverWare)
+      const it = state.items[p.item_id]; const pl = state.plates[p.plate_id];
+      if (!it || !pl) return;
+      const ord = state.orders[pl.orderId];
+      if (!ord) return;
+      const need = ord.required.filter(x => x === it.data_id).length;
+      const have = ord.collected.filter(x => x === it.data_id).length;
+      if (have >= need) { setStatus(`${ITEMS[it.data_id].name} ไม่ตรงกับสิ่งที่ Plate #${pl.id} ต้องการ!`); return; }
+      pl.contents.push(it.data_id); ord.collected.push(it.data_id);
+      delete state.items[it.id];
+      if (selectedItemId === it.id) selectedItemId = -1;
+      playSfx('pop');
+      if (ord.collected.length === ord.required.length) {
+        setStatus(`Plate #${pl.id} ครบแล้ว! ลากจานไปวางทับ Order #${ord.id} เพื่อเสิร์ฟ!`);
       } else {
-        if (st.itemId !== -1) { setStatus(`${st.title} ไม่ว่าง!`); return; }
-        const rule = PROCESS_RULES[st.type]?.[it.data_id];
-        if (!rule) { setStatus(`${ITEMS[it.data_id].name} ใช้กับ ${st.title} ไม่ได้!`); return; }
-        it.held_by = -1; it.station_id = st.id; it.processing = true;
-        it.progress = 0; it.duration = rule.duration; it.result_id = rule.result;
-        st.itemId = it.id; state.hands[pid] = -1;
-        playSfx(st.type === 'cut_board' ? 'cutting' : 'frying');
-        setStatus(`กำลังทำ ${ITEMS[it.data_id].name} บน ${st.title}...`);
+        setStatus(`ใส่ ${ITEMS[it.data_id].name} ลง Plate #${pl.id} (${ord.collected.length}/${ord.required.length})`);
       }
       break;
     }
-    case 4: {
-      const it = state.items[p.item_id]; const tid = p.target_player_id;
-      if (!it || it.held_by !== pid) return;
-      if (getHeld(tid) !== -1) { setStatus(`มือของ P${tid+1} ไม่ว่าง!`); return; }
-      state.hands[pid] = -1; it.held_by = tid; state.hands[tid] = it.id;
-      playSfx('pop'); setStatus(`ส่ง ${ITEMS[it.data_id].name} ไปให้ P${tid+1} สำเร็จ!`); break;
+    case 5: { // SERVE_PLATE_ORDER (WareOverOrder)
+      const pl = state.plates[p.plate_id]; const ord = state.orders[p.order_id];
+      if (!pl || !ord) return;
+      if (ord.linkedPlateId !== pl.id) { setStatus(`ต้องใช้ Plate #${ord.linkedPlateId} สำหรับ Order #${ord.id}!`); return; }
+      if (ord.collected.length < ord.required.length) { setStatus(`วัตถุดิบบนจานยังไม่ครบ (${ord.collected.length}/${ord.required.length})`); return; }
+      state.totalScore += ord.score; state.completedOrders++;
+      delete state.plates[pl.id]; delete state.orders[ord.id];
+      if (selectedPlateId === pl.id) selectedPlateId = -1;
+      playSfx('pop');
+      floatPop(`+${ord.score} pts!`);
+      setStatus(`เสิร์ฟ #${ord.id} ${ord.name} สำเร็จ! (${state.completedOrders}/${state.cfg.request_count})`);
+      if (state.completedOrders >= state.cfg.request_count) { endGame(true); return; }
+      break;
     }
-    case 5: {
-      const st = state.stations[p.station_id];
-      if (!st || st.plate.length === 0) { setStatus('จานว่างเปล่า!'); return; }
-      let best = null;
-      for (const ord of Object.values(state.orders)) {
-        if (matchRecipe(st.plate, ord.recipe_id)) { if (!best || ord.time_left < best.time_left) best = ord; }
+    case 6: { // TRASH_ITEM (FoodOverTrash / WareOverTrash)
+      if (p.plate_id && state.plates[p.plate_id]) {
+        const pl = state.plates[p.plate_id];
+        pl.contents = [];
+        if (state.orders[pl.orderId]) state.orders[pl.orderId].collected = [];
+        playSfx('pop'); setStatus(`ล้าง Plate #${pl.id} เรียบร้อย`);
+      } else if (p.item_id && state.items[p.item_id]) {
+        delete state.items[p.item_id];
+        if (selectedItemId === p.item_id) selectedItemId = -1;
+        playSfx('pop'); setStatus('ทิ้งวัตถุดิบลงถังขยะแล้ว');
       }
-      if (!best) { setStatus('ไม่ตรงกับออเดอร์ที่ลูกค้าสั่ง!'); return; }
-      const tip = Math.round(best.score * 0.25 * Math.max(0, best.time_left / best.time_limit));
-      const pts = best.score + tip; state.score += pts; state.served++;
-      delete state.orders[best.id]; st.plate = []; playSfx('pop'); floatPop(`+${pts} pts!`);
-      setStatus(`เสิร์ฟ ${best.name} สำเร็จ! (+${pts} คะแนน)`); break;
+      break;
     }
-    case 6: {
-      if (p.station_id && state.stations[p.station_id]?.type === 'plate') {
-        state.stations[p.station_id].plate = []; playSfx('pop'); setStatus(`ล้างจาน ${state.stations[p.station_id].title} แล้ว`);
-      } else if (state.items[p.item_id]) {
-        const it = state.items[p.item_id];
-        if (it.held_by === pid) state.hands[pid] = -1;
-        if (it.station_id && state.stations[it.station_id]?.itemId === it.id) state.stations[it.station_id].itemId = -1;
-        delete state.items[it.id]; playSfx('pop'); setStatus('ทิ้งวัตถุดิบลงถังขยะแล้ว');
-      }
+    case 7: { // ARROW_TRANSFER (FoodOverArrowL / FoodOverArrowR)
+      const it = state.items[p.item_id];
+      if (!it) return;
+      it.owner = p.target_player_id;
+      if (selectedItemId === it.id) selectedItemId = -1;
+      playSfx('pop');
+      setStatus(`ส่ง ${ITEMS[it.data_id].name} ไปฝั่ง P${it.owner + 1} สำเร็จ!`);
       break;
     }
   }
   renderAll();
 }
+
 function tick(dt) {
   if (!state || state.gameOver) return;
   state.timeRemaining = Math.max(0, state.timeRemaining - dt);
   if (state.timeRemaining <= 0) {
-    state.gameOver = true; state.victory = state.score >= state.cfg.target_score; playSfx('end_game');
-    document.getElementById('end-title').textContent = state.victory ? 'LEVEL CLEAR!' : 'TIME UP!';
-    document.getElementById('end-stats').textContent = `Score: ${state.score} / ${state.cfg.target_score}  |  Served: ${state.served}  |  Missed: ${state.missed}`;
-    document.getElementById('btn-next-lvl').style.display = (state.victory && state.level < LEVELS.length) ? '' : 'none';
-    document.getElementById('end-modal').style.display = 'flex'; return;
+    endGame(state.completedOrders >= state.cfg.request_count);
+    return;
   }
   let dirty = false;
-  for (const st of Object.values(state.stations)) {
-    if (st.itemId !== -1 && state.items[st.itemId]?.processing) {
-      const it = state.items[st.itemId]; it.progress += dt;
-      if (it.progress >= it.duration) { it.data_id = it.result_id; it.processing = false; it.progress = it.duration; playSfx('cooked_finish'); dirty = true; }
-    }
+  // TimeCooking_Work (Pan)
+  const pan = state.tools.pan_1;
+  if (pan.working) {
+    pan.count += dt;
+    if (pan.count >= pan.required) { completeTool(pan); dirty = true; }
   }
+  // Order timers
   for (const ord of Object.values(state.orders)) {
     ord.time_left -= dt;
-    if (ord.time_left <= 0) { delete state.orders[ord.id]; state.missed++; state.score = Math.max(0, state.score - 30); setStatus(`ออเดอร์ ${ord.name} หมดเวลา! (-30 คะแนน)`); dirty = true; }
+    if (ord.time_left <= 0) {
+      if (ord.linkedPlateId !== -1) delete state.plates[ord.linkedPlateId];
+      delete state.orders[ord.id];
+      state.failedOrders++;
+      setStatus(`Order #${ord.id} (${ord.name}) หมดเวลา! ทำลายออเดอร์และจานแล้ว`);
+      dirty = true;
+    }
   }
-  if (Object.keys(state.orders).length < state.cfg.max_orders) {
+  // Auto spawn up to 3 active orders
+  if (Object.keys(state.orders).length < 3) {
     state.spawnCooldown -= dt;
-    if (state.spawnCooldown <= 0) { spawnOrder(); state.spawnCooldown = state.cfg.spawn_interval; dirty = true; }
+    if (state.spawnCooldown <= 0) {
+      createOrder(0);
+      state.spawnCooldown = 9.0;
+      dirty = true;
+    }
   }
   if (dirty) renderAll(); else renderDynamic();
 }
+
 function renderAll() {
-  document.getElementById('hud-score').textContent = `Score: ${state.score} / ${state.cfg.target_score}`;
-  const heldId = getHeld(activePlayer); const handImg = document.getElementById('hand-img');
-  if (heldId !== -1 && state.items[heldId]) {
-    const d = state.items[heldId].data_id;
-    document.getElementById('hand-lbl').textContent = `P${activePlayer+1} Holding: [ ${ITEMS[d].name} ]`;
-    handImg.src = SPRITES[d]; handImg.style.display = 'block';
+  document.getElementById('hud-quest').textContent = `Orders: ${state.completedOrders} / ${state.cfg.request_count}`;
+  document.getElementById('hud-score').textContent = `Score: ${state.totalScore}`;
+  const selHint = document.getElementById('selected-hint');
+  if (selectedItemId !== -1 && state.items[selectedItemId]) {
+    selHint.textContent = `กำลังเลือก: ${ITEMS[state.items[selectedItemId].data_id].name} (คลิกเขียง/กระทะ/จาน/ถังขยะเพื่อวาง)`;
+  } else if (selectedPlateId !== -1 && state.plates[selectedPlateId]) {
+    selHint.textContent = `กำลังถือ: Plate #${selectedPlateId} (คลิกที่ Order คู่ของมันเพื่อเสิร์ฟ)`;
   } else {
-    document.getElementById('hand-lbl').textContent = `P${activePlayer+1} Holding: (Empty)`; handImg.style.display = 'none';
+    selHint.textContent = '';
   }
-  const ob = document.getElementById('orders-bar'); ob.innerHTML = '';
+
+  // 1. Orders Bar
+  const ob = document.getElementById('orders-bar');
+  ob.innerHTML = '';
   for (const ord of Object.values(state.orders)) {
     const pct = Math.max(0, Math.min(100, (ord.time_left / ord.time_limit) * 100));
-    const card = document.createElement('div'); card.className = 'order-card';
-    card.innerHTML = `<div class="order-head"><span>#${ord.id} ${ord.name}</span><span class="pts">+${ord.score}</span></div><div class="order-ings">${ord.ingredients.map(i => `<span class="ing-chip"><img src="${SPRITES[i]}" alt="">${ITEMS[i].name}</span>`).join('')}</div><div class="bar-track"><div class="bar-fill ${pct < 28 ? 'warn' : ''}" data-ord="${ord.id}" style="width:${pct}%"></div></div>`;
-    ob.appendChild(card);
-  }
-  const sg = document.getElementById('stations-grid'); sg.innerHTML = '';
-  for (const st of Object.values(state.stations)) {
+    const isComplete = ord.phase === 'ASSEMBLING' && ord.collected.length === ord.required.length;
     const card = document.createElement('div');
-    const it = st.itemId !== -1 ? state.items[st.itemId] : null;
-    const isReady = it && !it.processing;
-    card.className = `station ${isReady ? 'ready' : ''}`; card.draggable = !!isReady;
-    if (isReady) card.addEventListener('dragstart', e => e.dataTransfer.setData('text/plain', JSON.stringify({ kind: 'station_item', item_id: it.id })));
+    card.className = `order-card ${ord.phase === 'AWAITING' ? 'awaiting' : ''} ${isComplete ? 'ready-serve' : ''}`;
+    card.style.borderColor = ord.color;
+
+    // Count-aware checklist rendering
+    const remain = [...ord.collected];
+    const chipsHtml = ord.required.map(req => {
+      const idx = remain.indexOf(req);
+      const done = idx !== -1;
+      if (done) remain.splice(idx, 1);
+      return `<span class="ing-chip ${done ? 'done' : ''}"><img src="${SPRITES[req]}" alt="">${ITEMS[req].name}</span>`;
+    }).join('');
+
+    const footerHtml = ord.phase === 'AWAITING'
+      ? `<button class="primary" style="padding:5px 8px; font-size:12px;">คลิกรับออเดอร์ &amp; เสกจาน (Spawn Plate)</button>`
+      : `<div style="font-size:12px; color:${isComplete ? '#2ec4b6' : '#94a3b8'}; font-weight:700;">${isComplete ? `พร้อมเสิร์ฟ! ลาก Plate #${ord.linkedPlateId} มาวางที่นี่` : `ผูกกับ Plate #${ord.linkedPlateId} (${ord.collected.length}/${ord.required.length})`}</div>`;
+
+    card.innerHTML = `
+      <div class="order-head"><span>#${ord.id} ${ord.name}</span><span style="color:#ffd166;">+${ord.score}</span></div>
+      <div class="order-ings">${chipsHtml}</div>
+      ${footerHtml}
+      <div class="bar-track"><div class="bar-fill ${pct < 28 ? 'warn' : ''}" data-ord="${ord.id}" style="width:${pct}%"></div></div>
+    `;
+
+    card.onclick = () => {
+      if (ord.phase === 'AWAITING') {
+        dispatch({ type: 0, player_id: activePlayer, payload: { order_id: ord.id } });
+      } else if (selectedPlateId !== -1) {
+        dispatch({ type: 5, player_id: activePlayer, payload: { plate_id: selectedPlateId, order_id: ord.id } });
+      }
+    };
     card.addEventListener('dragover', e => { e.preventDefault(); card.classList.add('drag-over'); });
     card.addEventListener('dragleave', () => card.classList.remove('drag-over'));
-    card.addEventListener('drop', e => { e.preventDefault(); card.classList.remove('drag-over'); try { handleDropOnStation(JSON.parse(e.dataTransfer.getData('text/plain')), st.id); } catch {} });
-    const baseKey = st.type === 'plate' ? 'plate' : st.type;
-    let itemImgHtml = ''; let statusHtml = '(Empty)'; let pct = 0;
-    if (st.type === 'plate') {
-      if (st.plate.length > 0) { itemImgHtml = `<img class="item" src="${SPRITES[st.plate[st.plate.length-1]]}" alt="">`; statusHtml = st.plate.map(c => ITEMS[c].name).join(' + '); }
-      else statusHtml = '(Empty Plate)';
-    } else if (it) {
-      itemImgHtml = `<img class="item" src="${SPRITES[it.data_id]}" alt="">`;
-      if (it.processing) { pct = Math.min(100, (it.progress / Math.max(.01, it.duration)) * 100); statusHtml = `Cooking ${ITEMS[it.data_id].name}...`; }
-      else { pct = 100; statusHtml = `<b>READY:</b> ${ITEMS[it.data_id].name}`; }
-    }
-    card.innerHTML = `<h3>${st.title}</h3><div class="station-art"><img class="base" src="${SPRITES[baseKey]}" alt="">${itemImgHtml}</div><div class="station-status">${statusHtml}</div>${st.type !== 'plate' ? `<div class="bar-track" style="width:100%"><div class="bar-fill" data-st="${st.id}" style="width:${pct}%"></div></div>` : ''}<div class="station-actions"></div>`;
-    const actions = card.querySelector('.station-actions');
-    const btnInt = document.createElement('button');
-    btnInt.textContent = st.type === 'plate' ? 'Place' : (isReady ? 'Pick Up' : 'Place');
-    btnInt.onclick = (e) => { e.stopPropagation(); onStationInteract(st.id); };
-    actions.appendChild(btnInt);
-    if (st.type === 'plate') {
-      const btnServe = document.createElement('button'); btnServe.className = 'success'; btnServe.textContent = 'Serve';
-      btnServe.onclick = (e) => { e.stopPropagation(); dispatch({ type: 5, player_id: activePlayer, payload: { station_id: st.id } }); };
-      const btnClr = document.createElement('button'); btnClr.textContent = 'Clear';
-      btnClr.onclick = (e) => { e.stopPropagation(); dispatch({ type: 6, player_id: activePlayer, payload: { station_id: st.id } }); };
-      actions.appendChild(btnServe); actions.appendChild(btnClr);
-    }
-    card.onclick = () => onStationInteract(st.id); sg.appendChild(card);
+    card.addEventListener('drop', e => {
+      e.preventDefault(); card.classList.remove('drag-over');
+      try {
+        const d = JSON.parse(e.dataTransfer.getData('text/plain'));
+        if (d.kind === 'plate') dispatch({ type: 5, player_id: activePlayer, payload: { plate_id: d.plate_id, order_id: ord.id } });
+      } catch {}
+    });
+    ob.appendChild(card);
   }
-  const util = document.createElement('div'); util.style.cssText = 'display:flex; flex-direction:column; gap:10px;';
-  if (sessionMode !== 'solo') {
-    const btnT = document.createElement('button'); btnT.className = 'primary'; btnT.style.flex = '1';
-    btnT.innerHTML = 'ARROW TRANSPORT →<br><small>ส่งของในมือให้คู่หู</small>';
-    btnT.onclick = () => { const h = getHeld(activePlayer); if (h === -1) { setStatus('หยิบของก่อนแล้วค่อยกดส่งให้คู่หู!'); return; } dispatch({ type: 4, player_id: activePlayer, payload: { item_id: h, target_player_id: activePlayer === 0 ? 1 : 0 } }); };
-    util.appendChild(btnT);
+
+  // 2. Workbench Row: ArrowL | CutBoard | Pan | Linked Plates | Trash | ArrowR
+  const wb = document.getElementById('workbench-row');
+  wb.innerHTML = '';
+
+  const makeArrow = (dir, label) => {
+    const a = document.createElement('div');
+    a.className = `arrow-zone ${sessionMode !== 'solo' ? 'active' : ''}`;
+    a.innerHTML = `<div style="font-size:24px;">${dir === 0 ? '⬅️' : '➡️'}</div><div>${label}</div>`;
+    a.addEventListener('dragover', e => { e.preventDefault(); a.classList.add('drag-over'); });
+    a.addEventListener('dragleave', () => a.classList.remove('drag-over'));
+    a.addEventListener('drop', e => {
+      e.preventDefault(); a.classList.remove('drag-over');
+      if (sessionMode === 'solo') { setStatus('Arrow Transport ใช้ในโหมด 2P / Online Co-op'); return; }
+      try {
+        const d = JSON.parse(e.dataTransfer.getData('text/plain'));
+        if (d.kind === 'loose') dispatch({ type: 7, player_id: activePlayer, payload: { item_id: d.item_id, direction: dir, target_player_id: activePlayer === 0 ? 1 : 0 } });
+      } catch {}
+    });
+    a.onclick = () => {
+      if (sessionMode === 'solo') { setStatus('Arrow Transport ใช้ในโหมด 2P / Online Co-op'); return; }
+      if (selectedItemId !== -1) dispatch({ type: 7, player_id: activePlayer, payload: { item_id: selectedItemId, direction: dir, target_player_id: activePlayer === 0 ? 1 : 0 } });
+    };
+    return a;
+  };
+  wb.appendChild(makeArrow(0, 'Arrow L'));
+
+  // CutBoard & Pan
+  for (const st of Object.values(state.tools)) {
+    const card = document.createElement('div');
+    const isCut = st.type === TOOL.CUT_BOARD;
+    card.className = `station ${st.working ? (isCut ? 'working-cut' : 'working-pan') : ''}`;
+    const pct = st.working ? Math.min(100, (st.count / Math.max(0.01, st.required)) * 100) : 0;
+    const baseKey = isCut ? 'cut_board' : 'pan';
+    const statusText = !st.working
+      ? (isCut ? 'ลาก Mushroom / Salmon / Tomato มาวาง' : 'ลาก Bread / Egg / Rice / Shrimp / SalmonSlide')
+      : (isCut ? `<b>คลิกเขียงเพื่อหั่น! (${st.count} / ${st.required})</b>` : `กำลังทอด ${ITEMS[st.source].name}...`);
+
+    card.innerHTML = `
+      <h3>${st.title}</h3>
+      <div class="station-art">
+        <img class="base" src="${SPRITES[baseKey]}" alt="">
+        ${st.working ? `<img class="item" src="${SPRITES[st.source]}" alt="">` : ''}
+      </div>
+      <div class="station-status">${statusText}</div>
+      <div class="bar-track" style="width:100%"><div class="bar-fill" data-tool="${st.id}" style="width:${pct}%"></div></div>
+      <div style="display:flex; gap:6px; width:100%;">
+        ${st.working && isCut ? `<button class="primary" style="flex:2;" data-act="chop">🔪 หั่น! (${st.count}/${st.required})</button>` : ''}
+        ${st.working ? `<button class="warn" style="flex:1;" data-act="cancel">ยกเลิก</button>` : ''}
+      </div>
+    `;
+    card.onclick = () => {
+      if (st.working && isCut) dispatch({ type: 2, player_id: activePlayer, payload: { station_id: st.id } });
+      else if (!st.working && selectedItemId !== -1) dispatch({ type: 1, player_id: activePlayer, payload: { item_id: selectedItemId, station_id: st.id } });
+    };
+    const btnCancel = card.querySelector('[data-act="cancel"]');
+    if (btnCancel) btnCancel.onclick = (e) => { e.stopPropagation(); dispatch({ type: 3, player_id: activePlayer, payload: { station_id: st.id } }); };
+    const btnChop = card.querySelector('[data-act="chop"]');
+    if (btnChop) btnChop.onclick = (e) => { e.stopPropagation(); dispatch({ type: 2, player_id: activePlayer, payload: { station_id: st.id } }); };
+
+    card.addEventListener('dragover', e => { e.preventDefault(); card.classList.add('drag-over'); });
+    card.addEventListener('dragleave', () => card.classList.remove('drag-over'));
+    card.addEventListener('drop', e => {
+      e.preventDefault(); card.classList.remove('drag-over');
+      try {
+        const d = JSON.parse(e.dataTransfer.getData('text/plain'));
+        if (d.kind === 'loose') dispatch({ type: 1, player_id: activePlayer, payload: { item_id: d.item_id, station_id: st.id } });
+      } catch {}
+    });
+    wb.appendChild(card);
   }
-  const trash = document.createElement('div'); trash.className = 'station'; trash.style.flex = '1';
-  trash.innerHTML = `<h3>TRASH BOX</h3><div style="font-size:34px;">🗑️</div><div class="station-status">ลากหรือคลิกเพื่อทิ้ง</div>`;
+
+  // Linked Plates Panel
+  const pp = document.createElement('div');
+  pp.className = 'plates-panel';
+  pp.innerHTML = `<div style="font-size:12px; color:var(--muted); font-weight:700; text-align:center;">LINKED PLATES (ลากจานไปทับ Order เพื่อเสิร์ฟ)</div><div class="plates-grid"></div>`;
+  const pg = pp.querySelector('.plates-grid');
+  const plateList = Object.values(state.plates);
+  if (plateList.length === 0) {
+    pg.innerHTML = `<div style="flex:1; display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:13px; text-align:center;">คลิกที่ Order ด้านบน<br>เพื่อเสกจาน (Spawn Plate)</div>`;
+  } else {
+    for (const pl of plateList) {
+      const ord = state.orders[pl.orderId];
+      const complete = ord && ord.collected.length === ord.required.length;
+      const pc = document.createElement('div');
+      pc.className = `plate-card ${complete ? 'complete' : ''}`;
+      pc.style.borderColor = pl.color;
+      pc.draggable = true;
+      pc.innerHTML = `
+        <div class="p-head" style="color:${pl.color};">Plate #${pl.id} → Order #${pl.orderId}</div>
+        <div class="station-art" style="width:64px; height:64px;">
+          <img class="base" style="width:60px; height:60px;" src="${SPRITES.plate}" alt="">
+          ${pl.contents.length ? `<img class="item" style="width:42px; height:42px;" src="${SPRITES[pl.contents[pl.contents.length-1]]}" alt="">` : ''}
+        </div>
+        <div class="p-items">${pl.contents.length ? pl.contents.map(c => ITEMS[c].name).join(' + ') : '(Empty)'}</div>
+        ${complete ? `<button class="success" style="width:100%; font-size:12px; padding:4px;">เสิร์ฟ #${pl.orderId}!</button>` : ''}
+      `;
+      pc.addEventListener('dragstart', e => e.dataTransfer.setData('text/plain', JSON.stringify({ kind: 'plate', plate_id: pl.id })));
+      pc.addEventListener('dragover', e => { e.preventDefault(); pc.classList.add('drag-over'); });
+      pc.addEventListener('dragleave', () => pc.classList.remove('drag-over'));
+      pc.addEventListener('drop', e => {
+        e.preventDefault(); pc.classList.remove('drag-over');
+        try {
+          const d = JSON.parse(e.dataTransfer.getData('text/plain'));
+          if (d.kind === 'loose') dispatch({ type: 4, player_id: activePlayer, payload: { item_id: d.item_id, plate_id: pl.id } });
+        } catch {}
+      });
+      pc.onclick = () => {
+        if (selectedItemId !== -1) {
+          dispatch({ type: 4, player_id: activePlayer, payload: { item_id: selectedItemId, plate_id: pl.id } });
+        } else if (complete) {
+          dispatch({ type: 5, player_id: activePlayer, payload: { plate_id: pl.id, order_id: pl.orderId } });
+        } else {
+          selectedPlateId = (selectedPlateId === pl.id) ? -1 : pl.id;
+          renderAll();
+        }
+      };
+      pg.appendChild(pc);
+    }
+  }
+  wb.appendChild(pp);
+
+  // Trash Box (FoodOverTrash / WareOverTrash)
+  const trash = document.createElement('div');
+  trash.className = 'station';
+  trash.innerHTML = `<h3>TRASH</h3><div style="font-size:34px;">🗑️</div><div class="station-status" style="font-size:11px;">ทิ้งของหลอก<br>หรือล้างจาน</div>`;
   trash.addEventListener('dragover', e => { e.preventDefault(); trash.classList.add('drag-over'); });
   trash.addEventListener('dragleave', () => trash.classList.remove('drag-over'));
-  trash.addEventListener('drop', e => { e.preventDefault(); trash.classList.remove('drag-over'); try { const d = JSON.parse(e.dataTransfer.getData('text/plain')); if (d.kind === 'station_item') dispatch({ type: 6, player_id: activePlayer, payload: { item_id: d.item_id } }); } catch {} });
-  trash.onclick = () => { const h = getHeld(activePlayer); if (h !== -1) dispatch({ type: 6, player_id: activePlayer, payload: { item_id: h } }); else setStatus('มือว่างอยู่แล้ว'); };
-  util.appendChild(trash); sg.appendChild(util);
+  trash.addEventListener('drop', e => {
+    e.preventDefault(); trash.classList.remove('drag-over');
+    try {
+      const d = JSON.parse(e.dataTransfer.getData('text/plain'));
+      if (d.kind === 'loose') dispatch({ type: 6, player_id: activePlayer, payload: { item_id: d.item_id } });
+      else if (d.kind === 'plate') dispatch({ type: 6, player_id: activePlayer, payload: { plate_id: d.plate_id } });
+    } catch {}
+  });
+  trash.onclick = () => {
+    if (selectedItemId !== -1) dispatch({ type: 6, player_id: activePlayer, payload: { item_id: selectedItemId } });
+    else if (selectedPlateId !== -1) dispatch({ type: 6, player_id: activePlayer, payload: { plate_id: selectedPlateId } });
+  };
+  wb.appendChild(trash);
+
+  wb.appendChild(makeArrow(1, 'Arrow R'));
+
+  // 3. Loose Workbench Items (filtered by activePlayer in 2P mode)
+  const tray = document.getElementById('loose-tray');
+  tray.innerHTML = '';
+  const visibleItems = Object.values(state.items).filter(it => sessionMode === 'solo' || it.owner === activePlayer);
+  if (visibleItems.length === 0) {
+    tray.innerHTML = `<div style="color:var(--muted); font-size:13px;">(โต๊ะว่าง — รอวัตถุดิบเด้งขึ้นมากับออเดอร์ถัดไป หรือรับจากฝั่งคู่หู)</div>`;
+  } else {
+    for (const it of visibleItems) {
+      const el = document.createElement('div');
+      el.className = `loose-item ${selectedItemId === it.id ? 'selected' : ''}`;
+      el.draggable = true;
+      el.innerHTML = `<img src="${SPRITES[it.data_id]}" alt=""><span>${ITEMS[it.data_id].name}</span><small>${ITEMS[it.data_id].hint}</small>`;
+      el.addEventListener('dragstart', e => e.dataTransfer.setData('text/plain', JSON.stringify({ kind: 'loose', item_id: it.id })));
+      el.onclick = () => {
+        selectedPlateId = -1;
+        selectedItemId = (selectedItemId === it.id) ? -1 : it.id;
+        renderAll();
+      };
+      tray.appendChild(el);
+    }
+  }
 }
+
 function renderDynamic() {
   const m = String(Math.floor(state.timeRemaining / 60)).padStart(2, '0');
   const s = String(Math.floor(state.timeRemaining % 60)).padStart(2, '0');
-  const tEl = document.getElementById('hud-timer'); tEl.textContent = `${m}:${s}`; tEl.classList.toggle('low', state.timeRemaining <= 20);
+  const tEl = document.getElementById('hud-timer');
+  tEl.textContent = `${m}:${s}`;
+  tEl.classList.toggle('low', state.timeRemaining <= 20);
+
   for (const ord of Object.values(state.orders)) {
     const el = document.querySelector(`[data-ord="${ord.id}"]`);
-    if (el) { const pct = Math.max(0, Math.min(100, (ord.time_left / ord.time_limit) * 100)); el.style.width = `${pct}%`; el.classList.toggle('warn', pct < 28); }
-  }
-  for (const st of Object.values(state.stations)) {
-    if (st.itemId !== -1 && state.items[st.itemId]?.processing) {
-      const it = state.items[st.itemId]; const el = document.querySelector(`[data-st="${st.id}"]`);
-      if (el) el.style.width = `${Math.min(100, (it.progress / Math.max(.01, it.duration)) * 100)}%`;
+    if (el) {
+      const pct = Math.max(0, Math.min(100, (ord.time_left / ord.time_limit) * 100));
+      el.style.width = `${pct}%`; el.classList.toggle('warn', pct < 28);
     }
   }
-}
-function onStationInteract(stationId) {
-  const h = getHeld(activePlayer); const st = state.stations[stationId];
-  if (h !== -1) dispatch({ type: 2, player_id: activePlayer, payload: { item_id: h, station_id: stationId } });
-  else if (st.itemId !== -1) dispatch({ type: 1, player_id: activePlayer, payload: { item_id: st.itemId } });
-}
-function handleDropOnStation(data, stationId) {
-  if (data.kind === 'bin') {
-    if (getHeld(activePlayer) !== -1) { setStatus('วางหรือทิ้งของในมือก่อนลากวัตถุดิบใหม่!'); return; }
-    const expectedId = state.nextItemId;
-    dispatch({ type: 0, player_id: activePlayer, payload: { data_id: data.data_id } });
-    dispatch({ type: 2, player_id: activePlayer, payload: { item_id: expectedId, station_id: stationId } });
-    if (sessionMode !== 'online_ws' && getHeld(activePlayer) === expectedId) applyCommand({ type: 6, player_id: activePlayer, payload: { item_id: expectedId } });
-  } else if (data.kind === 'station_item') {
-    dispatch({ type: 1, player_id: activePlayer, payload: { item_id: data.item_id } });
-    dispatch({ type: 2, player_id: activePlayer, payload: { item_id: data.item_id, station_id: stationId } });
+  const pan = state.tools.pan_1;
+  if (pan.working) {
+    const el = document.querySelector(`[data-tool="pan_1"]`);
+    if (el) el.style.width = `${Math.min(100, (pan.count / Math.max(0.01, pan.required)) * 100)}%`;
   }
 }
+
 function startGame(mode, levelNum) {
-  sessionMode = mode; activePlayer = 0;
+  sessionMode = mode; activePlayer = 0; selectedItemId = -1; selectedPlateId = -1;
   if (ws) { ws.close(); ws = null; }
   document.getElementById('title-screen').style.display = 'none';
   document.getElementById('game-screen').style.display = 'flex';
   document.getElementById('end-modal').style.display = 'none';
-  document.getElementById('hud-level').value = String(levelNum);
+  document.getElementById('hud-level').value = String(Math.min(levelNum, LEVELS.length));
   document.getElementById('btn-switch-p').style.display = mode === 'local_2p' ? '' : 'none';
-  document.getElementById('btn-switch-p').textContent = 'Control: P1';
+  document.getElementById('btn-switch-p').textContent = 'View: P1';
   document.getElementById('hud-net').textContent = mode === 'solo' ? 'SOLO' : (mode === 'local_2p' ? '2P LOCAL' : 'CONNECTING...');
+
   if (mode === 'online_ws') {
     const url = document.getElementById('ws-url').value.trim();
     const room = document.getElementById('ws-room').value.trim().toUpperCase() || 'RUSH';
@@ -620,17 +887,19 @@ function startGame(mode, levelNum) {
       ws.onerror = () => { document.getElementById('hud-net').textContent = 'OFFLINE FALLBACK'; setStatus('เชื่อม Relay ไม่ได้ — เล่นต่อแบบ Local'); };
     } catch { document.getElementById('hud-net').textContent = 'OFFLINE FALLBACK'; }
   }
-  state = newState(levelNum); spawnOrder(); playBgm('game_scene'); renderAll();
+
+  state = newState(levelNum);
+  createOrder(0);
+  playBgm('game_scene');
+  setStatus('คลิกที่การ์ด Order ด้านบนเพื่อเสกจาน (Spawn Plate) แล้วเริ่มหั่น/ทอดวัตถุดิบที่เด้งขึ้นมา!');
+  renderAll();
 }
-const titleSel = document.getElementById('title-level'); const hudSel = document.getElementById('hud-level');
-for (const l of LEVELS) { titleSel.add(new Option(l.name, l.level)); hudSel.add(new Option(l.name, l.level)); }
-const binsBar = document.getElementById('bins-bar');
-for (const rawId of RAW_IDS) {
-  const bin = document.createElement('div'); bin.className = 'bin'; bin.draggable = true;
-  bin.innerHTML = `<img src="${SPRITES[rawId]}" alt=""><span>${ITEMS[rawId].name}</span>`;
-  bin.addEventListener('dragstart', e => e.dataTransfer.setData('text/plain', JSON.stringify({ kind: 'bin', data_id: rawId })));
-  bin.onclick = () => dispatch({ type: 0, player_id: activePlayer, payload: { data_id: rawId } });
-  binsBar.appendChild(bin);
+
+const titleSel = document.getElementById('title-level');
+const hudSel = document.getElementById('hud-level');
+for (const l of LEVELS) {
+  titleSel.add(new Option(l.name, l.level));
+  hudSel.add(new Option(l.name, l.level));
 }
 document.getElementById('btn-solo').onclick = () => startGame('solo', Number(titleSel.value));
 document.getElementById('btn-2p').onclick = () => startGame('local_2p', Number(titleSel.value));
@@ -640,11 +909,26 @@ hudSel.onchange = () => startGame(sessionMode, Number(hudSel.value));
 document.getElementById('btn-restart').onclick = () => startGame(sessionMode, state.level);
 document.getElementById('btn-play-again').onclick = () => startGame(sessionMode, state.level);
 document.getElementById('btn-next-lvl').onclick = () => startGame(sessionMode, state.level + 1);
-document.getElementById('btn-switch-p').onclick = () => { activePlayer = activePlayer === 0 ? 1 : 0; document.getElementById('btn-switch-p').textContent = `Control: P${activePlayer+1}`; renderAll(); };
-document.getElementById('btn-mute').onclick = () => { muted = !muted; document.getElementById('btn-mute').textContent = muted ? 'Audio: OFF' : 'Audio: ON'; if (muted && bgmAudio) bgmAudio.pause(); else if (!muted && bgmAudio) bgmAudio.play().catch(() => {}); };
+document.getElementById('btn-switch-p').onclick = () => {
+  activePlayer = activePlayer === 0 ? 1 : 0; selectedItemId = -1; selectedPlateId = -1;
+  document.getElementById('btn-switch-p').textContent = `View: P${activePlayer+1}`;
+  renderAll();
+};
+document.getElementById('btn-mute').onclick = () => {
+  muted = !muted;
+  document.getElementById('btn-mute').textContent = muted ? 'Audio: OFF' : 'Audio: ON';
+  if (muted && bgmAudio) bgmAudio.pause();
+  else if (!muted && bgmAudio) bgmAudio.play().catch(() => {});
+};
 document.getElementById('btn-help').onclick = () => document.getElementById('help-modal').style.display = 'flex';
 document.getElementById('btn-close-help').onclick = () => document.getElementById('help-modal').style.display = 'none';
-function loop(now) { const dt = Math.min(0.1, (now - lastFrame) / 1000); lastFrame = now; tick(dt); requestAnimationFrame(loop); }
+
+function loop(now) {
+  const dt = Math.min(0.1, (now - lastFrame) / 1000);
+  lastFrame = now;
+  tick(dt);
+  requestAnimationFrame(loop);
+}
 requestAnimationFrame(loop);
 </script>
 </body>
