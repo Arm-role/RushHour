@@ -3,169 +3,256 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>RushHour — 2D Physics DragManager (FixCodeLayer)</title>
+<title>RushHour — Original Assets &amp; Gameplay</title>
 <style>
-  :root {
-    --bg: #111520;
-    --panel: #1d2335;
-    --panel-2: #273047;
-    --border: #3a4666;
-    --accent: #f4a261;
-    --teal: #2ec4b6;
-    --danger: #e63946;
-    --text: #f1f5f9;
-    --muted: #94a3b8;
-  }
-  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   html, body {
     margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
-    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-    background: var(--bg); color: var(--text);
+    font-family: 'Trebuchet MS', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    background: #0a1f5c; color: #fff;
   }
-  button, select, input {
-    font: inherit; color: var(--text); background: var(--panel-2);
-    border: 1px solid var(--border); border-radius: 10px; padding: 6px 11px;
-    cursor: pointer; transition: transform .08s, background .15s, border-color .15s;
+  .screen {
+    position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+    background-size: cover; background-position: center; background-repeat: no-repeat;
   }
-  button:hover { background: #333f5e; border-color: var(--accent); }
-  button:active { transform: scale(.96); }
-  button.primary { background: linear-gradient(135deg, #f4a261, #e76f51); border: none; color: #111; font-weight: 700; }
+  .screen.active { display: flex; }
 
-  #title-screen {
-    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px;
-    background: radial-gradient(circle at top, #202945 0%, var(--bg) 70%); z-index: 20;
+  .lobby-screen {
+    background-color: #0b52c9;
+    background-image: radial-gradient(circle at 50% 45%, #1271e8 0%, #063c9e 100%);
+    flex-direction: column; gap: 18px; padding: 20px;
   }
-  .title-card {
-    width: 100%; max-width: 540px; background: rgba(29,35,53,.96);
-    border: 1px solid var(--border); border-radius: 20px; padding: 26px;
-    box-shadow: 0 24px 60px rgba(0,0,0,.5); display: flex; flex-direction: column; gap: 13px;
+  .back-btn {
+    position: fixed; top: 14px; left: 14px; width: 84px; height: 60px;
+    background: none; border: none; padding: 0; cursor: pointer; z-index: 15;
+    transition: transform .08s;
   }
-  .title-card h1 { margin: 0; font-size: 40px; letter-spacing: 2px; text-align: center; color: var(--accent); }
-  .title-card p.sub { margin: 0; text-align: center; color: var(--muted); font-size: 13.5px; }
-  .row { display: flex; gap: 10px; align-items: center; }
-  .row > * { flex: 1; }
-  .row label { flex: 0 0 auto; color: var(--muted); font-size: 14px; }
+  .back-btn:active { transform: scale(.92); }
+  .back-btn img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+
+  .lobby-title-text {
+    font-size: clamp(28px, 5vw, 48px); font-weight: 900; font-style: italic;
+    letter-spacing: 2px; color: #fff;
+    text-shadow: 0 4px 0 #082f6b, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000;
+    margin: 0;
+  }
+
+  .mode-row { display: flex; gap: 22px; flex-wrap: wrap; justify-content: center; align-items: stretch; }
+  .mode-card {
+    width: 220px; min-height: 290px; background: #fff4b8;
+    border: 4px solid #1b1b1b; border-radius: 14px; overflow: hidden;
+    display: flex; flex-direction: column; justify-content: space-between;
+    cursor: pointer; transition: transform .12s, box-shadow .12s;
+    box-shadow: 0 8px 0 rgba(0,0,0,.35);
+  }
+  .mode-card:hover { transform: translateY(-4px); box-shadow: 0 12px 0 rgba(0,0,0,.38); }
+  .mode-card:active { transform: translateY(1px); }
+  .mode-card .mc-top {
+    padding: 8px 12px 0; text-align: right; font-weight: 900; font-style: italic; font-size: 16px;
+    color: #fff; text-shadow: -1.5px -1.5px 0 #000, 1.5px -1.5px 0 #000, -1.5px 1.5px 0 #000, 1.5px 1.5px 0 #000;
+  }
+  .mode-card .mc-art {
+    flex: 1; display: flex; align-items: center; justify-content: center; position: relative; padding: 8px;
+  }
+  .mode-card .mc-art img.plate { width: 128px; height: 128px; object-fit: contain; }
+  .mode-card .mc-art img.cut { width: 108px; height: 108px; object-fit: contain; transform: rotate(-28deg) translate(-12px, -16px); }
+  .mode-card .mc-art img.pan { width: 100px; height: 100px; object-fit: contain; transform: rotate(12deg) translate(-28px, 34px); }
+  .mode-card .mc-btn {
+    background: #ffd400; border-top: 3px solid #1b1b1b; padding: 12px;
+    text-align: center; font-weight: 900; font-style: italic; font-size: 26px; color: #fff;
+    text-shadow: -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000;
+  }
+
+  .code-slots { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .code-slot {
+    width: 82px; height: 82px; background: #6b9ce0; border: 3px solid #fff;
+    border-radius: 12px; display: flex; align-items: center; justify-content: center;
+    font-size: 42px; font-weight: 900; font-style: italic; color: #fff;
+    text-shadow: -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000;
+    cursor: pointer;
+  }
+  .code-slot img { width: 62px; height: 62px; object-fit: contain; }
+
+  .chefs-pill {
+    background: #1f2430; border: 2px solid #0f172a; border-radius: 8px;
+    padding: 8px 26px; font-weight: 900; font-style: italic; font-size: 18px; color: #fff;
+    letter-spacing: 1px;
+  }
+  .yellow-btn {
+    background: #ffd400; border: 3px solid #1b1b1b; border-radius: 10px;
+    padding: 10px 42px; font-weight: 900; font-style: italic; font-size: 26px; color: #fff;
+    text-shadow: -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000;
+    box-shadow: 0 5px 0 #1b1b1b; cursor: pointer; transition: transform .08s;
+  }
+  .yellow-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #1b1b1b; }
+  .icon-btn {
+    background: #ffd400; border: 3px solid #1b1b1b; border-radius: 10px;
+    width: 66px; height: 58px; display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 5px 0 #1b1b1b; cursor: pointer; padding: 8px;
+  }
+  .icon-btn img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+
+  .join-layout {
+    display: flex; gap: 36px; align-items: center; justify-content: center;
+    width: 100%; max-width: 960px; flex-wrap: wrap;
+  }
+  .join-left { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+  .keypad-grid { display: grid; grid-template-columns: repeat(3, 76px); gap: 8px; }
+  .kp-btn {
+    width: 76px; height: 76px; background: #6b9ce0; border: 3px solid #fff;
+    border-radius: 12px; display: flex; align-items: center; justify-content: center;
+    cursor: pointer; padding: 8px; transition: transform .08s, background .12s;
+  }
+  .kp-btn:hover { background: #81b0f0; }
+  .kp-btn:active { transform: scale(.92); }
+  .kp-btn img { width: 58px; height: 58px; object-fit: contain; pointer-events: none; }
+
+  .lobby-layout {
+    display: flex; gap: 48px; align-items: center; justify-content: center;
+    width: 100%; max-width: 960px; flex-wrap: wrap;
+  }
+  .ring-wrap {
+    position: relative; width: 290px; height: 290px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .ring-wrap img.ellipse { width: 260px; height: 260px; object-fit: contain; opacity: .9; }
+  .player-node {
+    position: absolute; width: 76px; height: 76px; border-radius: 50%;
+    background: #fff; border: 4px solid #e2e8f0; display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 6px 18px rgba(0,0,0,.35);
+    transition: left .2s ease, top .2s ease;
+  }
+  .player-node img { width: 56px; height: 56px; object-fit: contain; }
+  .lobby-right { display: flex; flex-direction: column; align-items: center; gap: 22px; }
+  .my-icon-box {
+    width: 86px; height: 86px; background: #5a8c85; border: 4px solid #ffe047;
+    border-radius: 16px; display: flex; align-items: center; justify-content: center; padding: 8px;
+  }
+  .my-icon-box img { width: 64px; height: 64px; object-fit: contain; }
 
   #game-screen {
-    display: none; width: 100%; height: 100%; flex-direction: column;
-  }
-  .hud {
-    flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
-    background: var(--panel); border-bottom: 1px solid var(--border); padding: 7px 14px; z-index: 10;
-  }
-  .hud-group { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
-  .pill { background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px; padding: 5px 10px; font-weight: 700; font-size: 13px; }
-  .pill.score { color: #ffd166; }
-  .pill.quest { color: #a7f3d0; }
-  .pill.timer { color: #72efdd; }
-  .pill.timer.low { color: #ff6b6b; animation: pulse 1s infinite; }
-  @keyframes pulse { 50% { opacity: .55; } }
-
-  #arena-wrap {
-    flex: 1 1 auto; position: relative; overflow: hidden;
-    display: flex; align-items: center; justify-content: center;
-    background: radial-gradient(circle at center, #1c2438 0%, #0e121b 100%);
+    background-color: #3d7570;
+    background-image: radial-gradient(circle at 50% 42%, #599c96 0%, #315e5a 100%);
   }
   #game-canvas {
-    display: block; touch-action: none; cursor: grab;
-    box-shadow: 0 0 40px rgba(0,0,0,.6); border-radius: 10px;
+    display: block; width: 100%; height: 100%; touch-action: none; cursor: grab;
   }
   #game-canvas.dragging { cursor: grabbing; }
 
-  .footer {
-    flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
-    background: var(--panel); border-top: 1px solid var(--border); padding: 6px 14px; font-size: 13px;
+  .game-corner {
+    position: fixed; top: 10px; right: 12px; display: flex; gap: 8px; z-index: 12;
   }
-  #status-msg { color: #a8dadc; font-weight: 500; }
+  .corner-img-btn {
+    width: 42px; height: 42px; background: rgba(0,0,0,.25); border: 2px solid rgba(255,255,255,.35);
+    border-radius: 10px; padding: 5px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+  }
+  .corner-img-btn img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 
   .modal-backdrop {
-    position: fixed; inset: 0; background: rgba(10,13,22,.8);
-    display: none; align-items: center; justify-content: center; padding: 20px; z-index: 50;
+    position: fixed; inset: 0; background: rgba(0,0,0,.65);
+    display: none; align-items: center; justify-content: center; padding: 18px; z-index: 50;
   }
-  .modal {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 18px;
-    padding: 24px; max-width: 540px; width: 100%; text-align: center;
-    display: flex; flex-direction: column; gap: 14px; box-shadow: 0 24px 60px rgba(0,0,0,.55);
+  .modal-card {
+    position: relative; background: #fff4b8; color: #1f2430;
+    border: 4px solid #1b1b1b; border-radius: 18px; padding: 20px;
+    max-width: 680px; width: 100%; text-align: center;
+    box-shadow: 0 12px 0 rgba(0,0,0,.45); display: flex; flex-direction: column; gap: 12px; align-items: center;
   }
-  .modal h2 { margin: 0; color: var(--accent); }
-  .modal ul { text-align: left; color: #cbd5e1; line-height: 1.65; margin: 0; padding-left: 20px; font-size: 13.5px; }
+  .tut-img { max-width: 100%; max-height: 360px; object-fit: contain; border-radius: 10px; }
 </style>
 </head>
 <body>
 
-<div id="title-screen">
-  <div class="title-card">
-    <h1>RUSHHOUR</h1>
-    <p class="sub">2D Physics DragManager + 100% Original FixCodeLayer Business Logic</p>
-    <div class="row">
-      <label for="title-level">ด่านเริ่มต้น:</label>
-      <select id="title-level"></select>
+<div id="mode-screen" class="screen lobby-screen active">
+  <h1 class="lobby-title-text">MODE</h1>
+  <div class="mode-row">
+    <div class="mode-card" id="btn-mode-create">
+      <div class="mc-top">PLAY 2-6</div>
+      <div class="mc-art"><img class="plate" data-src="plate" alt=""></div>
+      <div class="mc-btn">CREATE</div>
     </div>
-    <button class="primary" id="btn-solo">Play Solo (Offline)</button>
-    <button id="btn-2p">Play 2P Co-op Sandbox (สลับ P1 / P2 + Arrow L/R)</button>
-    <div style="border-top:1px solid var(--border); padding-top:12px; display:flex; flex-direction:column; gap:8px;">
-      <div style="font-size:12.5px; color:var(--muted);">Online Co-op (เชื่อมต่อกับ <code>server/relay_server.mjs</code>)</div>
-      <div class="row">
-        <input id="ws-url" value="ws://localhost:8765" placeholder="ws://localhost:8765" />
-        <input id="ws-room" value="RUSH" placeholder="Room" style="max-width:110px;" />
+    <div class="mode-card" id="btn-mode-join">
+      <div class="mc-top">JOIN WITH FRIEND</div>
+      <div class="mc-art">
+        <img class="cut" data-src="cut_board" alt="">
+        <img class="pan" data-src="pan" alt="">
       </div>
-      <button id="btn-online">Join / Create Online Room</button>
+      <div class="mc-btn">JOIN</div>
     </div>
   </div>
 </div>
 
-<div id="game-screen">
-  <div class="hud">
-    <div class="hud-group">
-      <button id="btn-menu">← Menu</button>
-      <select id="hud-level"></select>
-      <span class="pill quest" id="hud-quest">Orders: 0 / 5</span>
-      <span class="pill score" id="hud-score">Score: 0</span>
-      <span class="pill timer" id="hud-timer">01:40</span>
-      <span class="pill" id="hud-net" style="color:#ffd166;">SOLO</span>
-      <span class="pill" id="hud-drag" style="color:#94a3b8; font-size:11.5px;">Drag: IDLE</span>
+<div id="create-screen" class="screen lobby-screen">
+  <button class="back-btn" id="btn-create-back"><img data-src="back" alt="Back"></button>
+  <h1 class="lobby-title-text">KITCHEN CREATED</h1>
+  <div class="code-slots" id="created-code-slots"></div>
+  <div class="chefs-pill" id="chefs-count">CHEFS : 1/6</div>
+  <button class="yellow-btn" id="btn-create-next">NEXT</button>
+</div>
+
+<div id="join-screen" class="screen lobby-screen">
+  <button class="back-btn" id="btn-join-back"><img data-src="back" alt="Back"></button>
+  <div class="join-layout">
+    <div class="join-left">
+      <h1 class="lobby-title-text">MENU CODE</h1>
+      <div class="code-slots" id="join-code-slots"></div>
+      <div style="display:flex; gap:14px; align-items:center;">
+        <button class="icon-btn" id="btn-join-clear" title="Clear"><img data-src="re" alt="Clear"></button>
+        <button class="yellow-btn" id="btn-join-go">JOIN</button>
+      </div>
+      <div id="join-msg" style="font-size:14px; color:#ffe066; min-height:20px;"></div>
     </div>
-    <div class="hud-group">
-      <button id="btn-switch-p" style="display:none;">View: P1</button>
-      <button id="btn-help">? วิธีเล่น &amp; ระบบ Drag</button>
-      <button id="btn-restart">Restart</button>
-      <button id="btn-mute">Audio: ON</button>
+    <div class="keypad-grid" id="join-keypad"></div>
+  </div>
+</div>
+
+<div id="lobby-screen" class="screen lobby-screen">
+  <button class="back-btn" id="btn-lobby-back"><img data-src="back" alt="Back"></button>
+  <div class="lobby-layout">
+    <div class="ring-wrap">
+      <img class="ellipse" data-src="ellipse" alt="">
+      <div class="player-node" id="player-pos-node"><img id="player-pos-img" alt=""></div>
+    </div>
+    <div class="lobby-right">
+      <h1 class="lobby-title-text">SET POSITION</h1>
+      <div class="my-icon-box"><img id="lobby-my-icon" alt=""></div>
+      <div style="display:flex; gap:14px; align-items:center;">
+        <button class="icon-btn" id="btn-lobby-re"><img data-src="re" alt="Shuffle"></button>
+        <button class="yellow-btn" id="btn-lobby-start">START</button>
+      </div>
     </div>
   </div>
+</div>
 
-  <div id="arena-wrap">
-    <canvas id="game-canvas" width="1280" height="720"></canvas>
+<div id="game-screen" class="screen">
+  <canvas id="game-canvas"></canvas>
+  <div class="game-corner">
+    <button class="corner-img-btn" id="btn-game-help" title="Tutorial"><img data-src="tutorial_icon" alt="?"></button>
+    <button class="corner-img-btn" id="btn-game-mute" title="Audio"><img data-src="audio_icon" alt="Audio"></button>
+    <button class="corner-img-btn" id="btn-game-leave" title="Leave"><img data-src="leave_icon" alt="Leave"></button>
   </div>
+</div>
 
-  <div class="footer">
-    <div id="status-msg">กดค้าง 0.5 วินาที ที่การ์ด Order เพื่อเสกจาน (HoldOrder) — หรือลากการ์ดย้ายตำแหน่งได้อิสระ!</div>
-    <div style="font-size:12px; color:var(--muted);">Salmon → เขียง (คลิก 5 ครั้ง) → SalmonSlide → กระทะ (5 วิ) → FriedSalmon</div>
+<div class="modal-backdrop" id="tut-modal">
+  <div class="modal-card">
+    <img id="tut-img" class="tut-img" alt="">
+    <div style="display:flex; gap:12px; align-items:center;">
+      <button class="yellow-btn" style="font-size:18px; padding:6px 20px;" id="btn-tut-prev">&lt;</button>
+      <span id="tut-counter" style="font-weight:900; font-size:18px;">1 / 5</span>
+      <button class="yellow-btn" style="font-size:18px; padding:6px 20px;" id="btn-tut-next">&gt;</button>
+      <button class="yellow-btn" style="font-size:18px; padding:6px 20px;" id="btn-tut-close">OK</button>
+    </div>
   </div>
 </div>
 
 <div class="modal-backdrop" id="end-modal">
-  <div class="modal">
-    <h2 id="end-title">LEVEL CLEAR!</h2>
-    <p id="end-stats" style="margin:0; font-size:17px;"></p>
-    <div class="row">
-      <button id="btn-play-again">Play Again</button>
-      <button class="primary" id="btn-next-lvl">Next Level →</button>
+  <div class="modal-card">
+    <h2 id="end-title" style="margin:0; font-size:36px; font-style:italic;">TIME UP!</h2>
+    <p id="end-stats" style="margin:0; font-size:20px; font-weight:800;"></p>
+    <div style="display:flex; gap:14px;">
+      <button class="yellow-btn" style="font-size:20px; padding:8px 24px;" id="btn-end-menu">MODE</button>
+      <button class="yellow-btn" style="font-size:20px; padding:8px 24px;" id="btn-end-retry">RETRY</button>
     </div>
-  </div>
-</div>
-
-<div class="modal-backdrop" id="help-modal">
-  <div class="modal">
-    <h2>วิธีเล่น &amp; ระบบ Drag ต้นฉบับ (FixCodeLayer)</h2>
-    <ul>
-      <li><b>ลานฟิสิกส์ 2D อิสระ (`CameraBoundWalls` + `Rigidbody2D`):</b> วัตถุดิบ, จาน (`Ware`), และการ์ด `Order` ลาก-ชน-เด้งได้อิสระในกรอบจอ</li>
-      <li><b>กดค้าง 0.5 วินาทีที่ Order (`Hold_DragState` → `HoldOrder`):</b> แตะ/คลิกค้างนิ่ง ๆ บนการ์ด Order จนวงแหวนเต็ม 0.5 วิ เพื่อเสก <b>LinkedPlate</b> (ถ้าลากขยับก่อนครบ 0.5 วิ จะเป็นการย้ายการ์ด Order แทน)</li>
-      <li><b>เขียง (`CutBoard` — `RepetitiveAction_Work`):</b> ลาก Mushroom / Salmon / Tomato มาวาง แล้ว<b>คลิกที่เขียงย้ำ 5 ครั้ง</b> ของสุกจะเด้งออกไปด้วยแรงฟิสิกส์ (กดปุ่ม ✕ มุมเขียงเพื่อยกเลิกคืนของดิบ)</li>
-      <li><b>กระทะ (`Pan` — `TimeCooking_Work`):</b> ลาก Bread (10 วิ) / Egg / Rice / Shrimp / <b>SalmonSlide</b> (5 วิ) มาวาง รอสุกแล้วเด้งออกอัตโนมัติ</li>
-      <li><b>จัดจาน &amp; เสิร์ฟ (`FoodOverWare` → `WareOverOrder`):</b> ลากของสุกวางบน <b>LinkedPlate</b> สีเดียวกันให้ครบ แล้วลากจานไปวางทับการ์ด Order ของมันเพื่อรับ +200 คะแนน!</li>
-      <li><b>Arrow L / R (`LeftTransport` / `RightTransport`):</b> ในโหมด 2P / Online ลากวัตถุดิบไปปล่อยที่แถบลูกศรซ้ายหรือขวาเพื่อส่งข้ามฝั่งให้คู่หู</li>
-    </ul>
-    <button class="primary" id="btn-close-help">เข้าใจแล้ว ลุยเลย!</button>
   </div>
 </div>
 
@@ -175,25 +262,63 @@ const ASSET_BASE = IS_LOCAL_REPO
   ? './Assets'
   : 'https://raw.githubusercontent.com/Arm-role/RushHour/godot-reboot/Assets';
 
-const SPRITE_URLS = {
+const A = {
+  game_bg: `${ASSET_BASE}/Art/Sprite/Environments/BG.png`,
+  lobby_bg: `${ASSET_BASE}/Art/UI/BG.png`,
+  arrow: `${ASSET_BASE}/Art/Sprite/Environments/Arrow.png`,
   bread: `${ASSET_BASE}/Art/Sprite/Item_Food/Bread.PNG`,
+  bread_s: `${ASSET_BASE}/Art/Sprite/Item_Food/BreadShadow.png`,
   egg: `${ASSET_BASE}/Art/Sprite/Item_Food/Egg.PNG`,
+  egg_s: `${ASSET_BASE}/Art/Sprite/Item_Food/EggShadow.png`,
   mushroom: `${ASSET_BASE}/Art/Sprite/Item_Food/Mushroom.PNG`,
+  mushroom_s: `${ASSET_BASE}/Art/Sprite/Item_Food/MushroomShadow.png`,
   rice: `${ASSET_BASE}/Art/Sprite/Item_Food/Rice.PNG`,
+  rice_s: `${ASSET_BASE}/Art/Sprite/Item_Food/RiceShadow.png`,
   salmon: `${ASSET_BASE}/Art/Sprite/Item_Food/Selmon.png`,
+  salmon_s: `${ASSET_BASE}/Art/Sprite/Item_Food/SelmonShadow.png`,
   shrimp: `${ASSET_BASE}/Art/Sprite/Item_Food/Shrimp.png`,
+  shrimp_s: `${ASSET_BASE}/Art/Sprite/Item_Food/ShrimpShadow.png`,
   tomato: `${ASSET_BASE}/Art/Sprite/Item_Food/Tomato.PNG`,
+  tomato_s: `${ASSET_BASE}/Art/Sprite/Item_Food/TomatoShadow.png`,
   mushroom_slide: `${ASSET_BASE}/Art/Sprite/CookedFoods/Cut/MushroomSlice.PNG`,
   salmon_slide: `${ASSET_BASE}/Art/Sprite/CookedFoods/Cut/SelmonSlide.png`,
+  salmon_slide_s: `${ASSET_BASE}/Art/Sprite/CookedFoods/Cut/SelmonSlideShadow.png`,
   tomato_slide: `${ASSET_BASE}/Art/Sprite/CookedFoods/Cut/TomatoCut.png`,
-  bread_cook: `${ASSET_BASE}/Art/Sprite/CookedFoods/Fried/FryBread.PNG`,
-  egg_star: `${ASSET_BASE}/Art/Sprite/CookedFoods/Fried/FriedEgg.PNG`,
-  fried_rice: `${ASSET_BASE}/Art/Sprite/CookedFoods/Fried/Fried%20rice.png`,
+  tomato_slide_s: `${ASSET_BASE}/Art/Sprite/CookedFoods/Cut/slice%20tomato%20Shadow.png`,
   fried_salmon: `${ASSET_BASE}/Art/Sprite/CookedFoods/Cut/SelmonFried.png`,
+  fried_rice: `${ASSET_BASE}/Art/Sprite/CookedFoods/Fried/Fried%20rice.png`,
+  fried_rice_s: `${ASSET_BASE}/Art/Sprite/CookedFoods/Fried/Fried%20riceShadow.png`,
+  egg_star: `${ASSET_BASE}/Art/Sprite/CookedFoods/Fried/FriedEgg.PNG`,
+  egg_star_s: `${ASSET_BASE}/Art/Sprite/CookedFoods/Fried/StarEggShadow.png`,
+  bread_cook: `${ASSET_BASE}/Art/Sprite/CookedFoods/Fried/FryBread.PNG`,
   fried_shrimp: `${ASSET_BASE}/Art/Sprite/CookedFoods/Fried/FryShrimp.PNG`,
   cut_board: `${ASSET_BASE}/Art/Sprite/Item_Tool/Cutboard.png`,
+  cut_board_s: `${ASSET_BASE}/Art/Sprite/Item_Tool/CutboardShadow.png`,
   pan: `${ASSET_BASE}/Art/Sprite/Item_Tool/Pan.PNG`,
+  pan_s: `${ASSET_BASE}/Art/Sprite/Item_Tool/PanShadow.png`,
+  circle_bg: `${ASSET_BASE}/Art/Sprite/Item_Tool/CurcleBG.png`,
+  circle_val: `${ASSET_BASE}/Art/Sprite/Item_Tool/CurcleValue.png`,
   plate: `${ASSET_BASE}/Art/Sprite/Item_Ware/Plate.PNG`,
+  plate_s: `${ASSET_BASE}/Art/Sprite/Item_Ware/PlateShadow.png`,
+  order_base: `${ASSET_BASE}/Art/Sprite/Item_Order/OrderBase.png`,
+  order_shadow: `${ASSET_BASE}/Art/Sprite/Item_Order/OrderShadow.png`,
+  order_slider_bg: `${ASSET_BASE}/Art/Sprite/Item_Order/OrderSliderBG.png`,
+  order_slider_val: `${ASSET_BASE}/Art/Sprite/Item_Order/OrderSliderValue.png`,
+  order_s1: `${ASSET_BASE}/Art/Sprite/Item_Order/state1.png`,
+  order_s2: `${ASSET_BASE}/Art/Sprite/Item_Order/State2.png`,
+  order_s3: `${ASSET_BASE}/Art/Sprite/Item_Order/State3.png`,
+  trash: `${ASSET_BASE}/Art/UI/Trash.png`,
+  back: `${ASSET_BASE}/Art/ModeScene/back.png`,
+  re: `${ASSET_BASE}/Art/ModeScene/Re.png`,
+  ellipse: `${ASSET_BASE}/Art/Lobby/Ellipse.png`,
+  tutorial_icon: `${ASSET_BASE}/Art/Button/Tutorial.png`,
+  audio_icon: `${ASSET_BASE}/Art/Button/Audio.png`,
+  leave_icon: `${ASSET_BASE}/Art/UI/Button/Leave.png`,
+  tut_1: `${ASSET_BASE}/Art/Popup/How%20To%20Hold.png`,
+  tut_2: `${ASSET_BASE}/Art/Popup/How%20To%20Cut.png`,
+  tut_3: `${ASSET_BASE}/Art/Popup/HowToCook.png`,
+  tut_4: `${ASSET_BASE}/Art/Popup/How%20To%20Drop.png`,
+  tut_5: `${ASSET_BASE}/Art/Popup/How%20To%20Serve.png`,
 };
 
 const AUDIO_URLS = {
@@ -206,88 +331,86 @@ const AUDIO_URLS = {
   end_game: `${ASSET_BASE}/Audio/endGame.mp3`,
 };
 
+document.querySelectorAll('img[data-src]').forEach(el => {
+  if (A[el.dataset.src]) el.src = A[el.dataset.src];
+});
+
 const IMGS = {};
-for (const [k, url] of Object.entries(SPRITE_URLS)) {
+for (const [k, url] of Object.entries(A)) {
   const img = new Image();
   img.crossOrigin = 'anonymous';
   img.src = url;
   IMGS[k] = img;
 }
 
-const WORLD_W = 1280;
-const WORLD_H = 720;
-const ORDER_COLORS = ['#f4a261', '#2ec4b6', '#a78bfa', '#f472b6', '#38bdf8'];
-const TOOL = { PAN: 1, CUT_BOARD: 2, PLATE: 3 };
-
-const LAYER_PRIORITY = { Dragable: 100, Interactable: 50 };
-const TAG_PRIORITY = { Food: 100, Ware: 95, Order: 92, Tool: 90, Counter: 80, Trash: 60, ArrowLeft: 50, ArrowRight: 40 };
-
-const DRAG_SPEED = 2200;
-const HOLD_THRESHOLD = 0.5;
-const HOLD_MOVE_TOLERANCE = 24;
-
-const ITEMS = {
-  bread: { name: 'Bread', hint: 'Pan 10s' },
-  egg: { name: 'Egg', hint: 'Pan 5s' },
-  mushroom: { name: 'Mushroom', hint: 'Cut 5x' },
-  rice: { name: 'Rice', hint: 'Plate/Pan' },
-  salmon: { name: 'Salmon', hint: 'Cut 5x' },
-  shrimp: { name: 'Shrimp', hint: 'Pan 5s' },
-  tomato: { name: 'Tomato', hint: 'Cut 5x' },
-  mushroom_slide: { name: 'MushroomSlide', hint: 'Plate' },
-  salmon_slide: { name: 'SalmonSlide', hint: 'Plate/Pan' },
-  tomato_slide: { name: 'TomatoSlide', hint: 'Plate' },
-  bread_cook: { name: 'BreadCook', hint: 'Plate' },
-  egg_star: { name: 'EggStar', hint: 'Plate' },
-  fried_rice: { name: 'FriedRice', hint: 'Plate' },
-  fried_salmon: { name: 'FriedSalmon', hint: 'Plate' },
-  fried_shrimp: { name: 'FriedShrimp', hint: 'Plate' },
+const FOOD_SHADOW = {
+  bread: 'bread_s', egg: 'egg_s', mushroom: 'mushroom_s', rice: 'rice_s',
+  salmon: 'salmon_s', shrimp: 'shrimp_s', tomato: 'tomato_s',
+  salmon_slide: 'salmon_slide_s', tomato_slide: 'tomato_slide_s',
+  fried_rice: 'fried_rice_s', egg_star: 'egg_star_s',
 };
 
-const FOOD_STATES = {
-  bread: { tool: TOOL.PAN, timer: 10, result: 'bread_cook' },
-  egg: { tool: TOOL.PAN, timer: 5, result: 'egg_star' },
-  mushroom: { tool: TOOL.CUT_BOARD, timer: 5, result: 'mushroom_slide' },
-  rice: { tool: TOOL.PAN, timer: 5, result: 'fried_rice' },
-  salmon: { tool: TOOL.CUT_BOARD, timer: 5, result: 'salmon_slide' },
-  salmon_slide: { tool: TOOL.PAN, timer: 5, result: 'fried_salmon' },
-  shrimp: { tool: TOOL.PAN, timer: 5, result: 'fried_shrimp' },
-  tomato: { tool: TOOL.CUT_BOARD, timer: 5, result: 'tomato_slide' },
-};
-
-const RECIPES = {
-  fried_egg: { name: 'Fried Egg', request: ['egg_star'], food_spawn: ['egg'], other_spawn: ['bread','tomato'], score: 200, time_limit: 30 },
-  grilled_shrimp: { name: 'Grilled Shrimp', request: ['fried_shrimp'], food_spawn: ['shrimp'], other_spawn: ['mushroom'], score: 200, time_limit: 30 },
-  salmon_steak: { name: 'Salmon Steak', request: ['fried_salmon'], food_spawn: ['salmon'], other_spawn: ['tomato'], score: 200, time_limit: 30 },
-  mushroom_slide_dish: { name: 'Mushroom Slide', request: ['mushroom_slide'], food_spawn: ['mushroom'], other_spawn: ['egg'], score: 200, time_limit: 30 },
-  salmon_slide_dish: { name: 'Salmon Slide', request: ['salmon_slide'], food_spawn: ['salmon'], other_spawn: ['bread'], score: 200, time_limit: 30 },
-  tomato_slide_dish: { name: 'Tomato Slide', request: ['tomato_slide'], food_spawn: ['tomato'], other_spawn: ['shrimp'], score: 200, time_limit: 30 },
-  egg_toast: { name: 'Egg Toast', request: ['egg_star','bread_cook'], food_spawn: ['egg','bread'], other_spawn: ['mushroom'], score: 200, time_limit: 30 },
-  mushroom_fried_rice: { name: 'Mushroom Fried Rice', request: ['fried_rice','mushroom_slide'], food_spawn: ['rice','mushroom'], other_spawn: ['tomato'], score: 200, time_limit: 30 },
-  mushroom_omelette: { name: 'Mushroom Omelette', request: ['egg_star','mushroom_slide'], food_spawn: ['egg','mushroom'], other_spawn: ['bread'], score: 200, time_limit: 30 },
-  omelette_rice: { name: 'Omelette Rice', request: ['egg_star','rice'], food_spawn: ['egg','rice'], other_spawn: ['shrimp'], score: 200, time_limit: 30 },
-  salmon_rice_bowl: { name: 'Salmon Rice Bowl', request: ['fried_salmon','rice'], food_spawn: ['salmon','rice'], other_spawn: ['mushroom'], score: 200, time_limit: 30 },
-  salmon_sushi: { name: 'Salmon Sushi', request: ['salmon_slide','rice'], food_spawn: ['salmon','rice'], other_spawn: ['egg'], score: 200, time_limit: 30 },
-  shrimp_rice_bowl: { name: 'Shrimp Rice Bowl', request: ['fried_shrimp','rice'], food_spawn: ['shrimp','rice'], other_spawn: ['tomato'], score: 200, time_limit: 30 },
-  veggie_salad: { name: 'Veggie Salad', request: ['mushroom_slide','tomato_slide'], food_spawn: ['mushroom','tomato'], other_spawn: ['bread'], score: 200, time_limit: 30 },
-  fish_sandwich: { name: 'Fish Sandwich', request: ['bread_cook','fried_salmon','tomato_slide','bread_cook'], food_spawn: ['bread','bread','salmon','tomato'], other_spawn: ['mushroom'], score: 200, time_limit: 30 },
-  shrimp_fried_rice: { name: 'Shrimp Fried Rice', request: ['fried_rice','fried_shrimp','egg_star'], food_spawn: ['rice','shrimp','egg'], other_spawn: ['tomato'], score: 200, time_limit: 30 },
-};
-
-const LEVELS = [
-  { level: 1, name: 'Level 1 (5 Orders / 100s)', max_game_time: 100, request_count: 5, recipes: ['fried_egg','mushroom_slide_dish','tomato_slide_dish','salmon_slide_dish'] },
-  { level: 2, name: 'Level 2 (5 Orders / 100s)', max_game_time: 100, request_count: 5, recipes: ['grilled_shrimp','salmon_steak','fried_egg','salmon_slide_dish'] },
-  { level: 3, name: 'Level 3 (5 Orders / 100s)', max_game_time: 100, request_count: 5, recipes: ['egg_toast','mushroom_omelette','veggie_salad','omelette_rice'] },
-  { level: 4, name: 'Level 4 (10 Orders / 100s)', max_game_time: 100, request_count: 10, recipes: ['egg_toast','omelette_rice','salmon_rice_bowl','salmon_sushi','shrimp_rice_bowl','veggie_salad'] },
-  { level: 5, name: 'Level 5 (10 Orders / 100s)', max_game_time: 100, request_count: 10, recipes: ['mushroom_fried_rice','salmon_sushi','veggie_salad','egg_toast','salmon_rice_bowl'] },
-  { level: 6, name: 'Level 6 (15 Orders / 100s)', max_game_time: 100, request_count: 15, recipes: ['fish_sandwich','shrimp_fried_rice','salmon_rice_bowl','egg_toast','mushroom_fried_rice'] },
-  { level: 7, name: 'Level 7 (20 Orders / 100s)', max_game_time: 100, request_count: 20, recipes: ['fish_sandwich','shrimp_fried_rice','mushroom_fried_rice','salmon_sushi','veggie_salad','egg_toast'] },
+const KEYPAD_ICONS = [
+  'bread', 'egg', 'shrimp',
+  'tomato', 'egg_star', 'salmon',
+  'mushroom', 'fried_shrimp', 'salmon_slide',
+  'fried_rice', 'fried_salmon', 'rice',
 ];
 
-function getLevelCfg(n) {
-  if (n <= LEVELS.length) return LEVELS[Math.max(0, n - 1)];
-  const extra = (n - LEVELS.length) * 3;
-  return { ...LEVELS[LEVELS.length - 1], level: n, name: `Level ${n} Endless (${20 + extra} Orders)`, request_count: 20 + extra };
+let roomCodeIcons = [];
+let joinCodeIcons = [];
+let playerPosIdx = 0;
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function randomRoomCode() {
+  return Array.from({ length: 5 }, () => KEYPAD_ICONS[Math.floor(Math.random() * KEYPAD_ICONS.length)]);
+}
+function renderCreatedCode() {
+  const wrap = document.getElementById('created-code-slots');
+  wrap.innerHTML = roomCodeIcons.map(k => `<div class="code-slot"><img src="${A[k]}" alt=""></div>`).join('');
+}
+function renderJoinCode() {
+  const wrap = document.getElementById('join-code-slots');
+  wrap.innerHTML = '';
+  for (let i = 0; i < 5; i++) {
+    const slot = document.createElement('div');
+    slot.className = 'code-slot';
+    slot.innerHTML = joinCodeIcons[i] ? `<img src="${A[joinCodeIcons[i]]}" alt="">` : '?';
+    slot.onclick = () => { if (joinCodeIcons[i]) { joinCodeIcons.splice(i, 1); renderJoinCode(); } };
+    wrap.appendChild(slot);
+  }
+}
+function buildKeypad() {
+  const kp = document.getElementById('join-keypad');
+  kp.innerHTML = '';
+  for (const k of KEYPAD_ICONS) {
+    const b = document.createElement('button');
+    b.className = 'kp-btn';
+    b.innerHTML = `<img src="${A[k]}" alt="">`;
+    b.onclick = () => {
+      if (joinCodeIcons.length < 5) {
+        joinCodeIcons.push(k);
+        playSfx('pop');
+        renderJoinCode();
+      }
+    };
+    kp.appendChild(b);
+  }
+}
+function updateLobbyRing() {
+  const angles = [0, 60, 120, 180, 240, 300];
+  const rad = (angles[playerPosIdx % 6]) * Math.PI / 180;
+  const cx = 145, cy = 145, r = 104;
+  const node = document.getElementById('player-pos-node');
+  node.style.left = `${cx + Math.cos(rad) * r - 38}px`;
+  node.style.top = `${cy + Math.sin(rad) * r - 38}px`;
+  const iconKey = roomCodeIcons[0] || 'egg_star';
+  document.getElementById('player-pos-img').src = A[iconKey];
+  document.getElementById('lobby-my-icon').src = A[iconKey];
 }
 
 let muted = false;
@@ -302,277 +425,170 @@ function playBgm(name) {
   try { bgmAudio = new Audio(AUDIO_URLS[name]); bgmAudio.loop = true; bgmAudio.volume = 0.2; bgmAudio.play().catch(() => {}); } catch {}
 }
 
-const STATIONS = [
-  { id: 'arrow_left', kind: 'arrow', dir: 0, layer: 'Interactable', tag: 'ArrowLeft', x: 38, y: 360, w: 64, h: 520, label: 'ARROW L' },
-  { id: 'arrow_right', kind: 'arrow', dir: 1, layer: 'Interactable', tag: 'ArrowRight', x: WORLD_W - 38, y: 360, w: 64, h: 520, label: 'ARROW R' },
-  { id: 'cut_board_1', kind: 'tool', toolType: TOOL.CUT_BOARD, layer: 'Interactable', tag: 'Tool', x: 310, y: 405, w: 210, h: 168, label: 'CUT BOARD (5x)' },
-  { id: 'pan_1', kind: 'tool', toolType: TOOL.PAN, layer: 'Interactable', tag: 'Tool', x: 640, y: 405, w: 210, h: 168, label: 'FRYING PAN' },
-  { id: 'trash_1', kind: 'trash', layer: 'Interactable', tag: 'Trash', x: 980, y: 405, w: 150, h: 150, label: 'TRASH' },
+const TOOL = { PAN: 1, CUT_BOARD: 2, PLATE: 3 };
+const LAYER_PRIORITY = { Dragable: 100, Interactable: 50 };
+const TAG_PRIORITY = { Food: 100, Ware: 95, Order: 92, Tool: 90, Trash: 60, ArrowLeft: 50, ArrowRight: 40 };
+const DRAG_SPEED = 2200;
+const HOLD_THRESHOLD = 0.5;
+const HOLD_MOVE_TOLERANCE = 24;
+
+const FOOD_STATES = {
+  bread: { tool: TOOL.PAN, timer: 10, result: 'bread_cook' },
+  egg: { tool: TOOL.PAN, timer: 5, result: 'egg_star' },
+  mushroom: { tool: TOOL.CUT_BOARD, timer: 5, result: 'mushroom_slide' },
+  rice: { tool: TOOL.PAN, timer: 5, result: 'fried_rice' },
+  salmon: { tool: TOOL.CUT_BOARD, timer: 5, result: 'salmon_slide' },
+  salmon_slide: { tool: TOOL.PAN, timer: 5, result: 'fried_salmon' },
+  shrimp: { tool: TOOL.PAN, timer: 5, result: 'fried_shrimp' },
+  tomato: { tool: TOOL.CUT_BOARD, timer: 5, result: 'tomato_slide' },
+};
+
+const RECIPES = {
+  fried_egg: { request: ['egg_star'], food_spawn: ['egg'], other_spawn: ['bread','tomato'], score: 200, time_limit: 30 },
+  grilled_shrimp: { request: ['fried_shrimp'], food_spawn: ['shrimp'], other_spawn: ['mushroom'], score: 200, time_limit: 30 },
+  salmon_steak: { request: ['fried_salmon'], food_spawn: ['salmon'], other_spawn: ['tomato'], score: 200, time_limit: 30 },
+  mushroom_slide_dish: { request: ['mushroom_slide'], food_spawn: ['mushroom'], other_spawn: ['egg'], score: 200, time_limit: 30 },
+  salmon_slide_dish: { request: ['salmon_slide'], food_spawn: ['salmon'], other_spawn: ['bread'], score: 200, time_limit: 30 },
+  tomato_slide_dish: { request: ['tomato_slide'], food_spawn: ['tomato'], other_spawn: ['shrimp'], score: 200, time_limit: 30 },
+  egg_toast: { request: ['egg_star','bread_cook'], food_spawn: ['egg','bread'], other_spawn: ['mushroom'], score: 200, time_limit: 30 },
+  mushroom_fried_rice: { request: ['fried_rice','mushroom_slide'], food_spawn: ['rice','mushroom'], other_spawn: ['tomato'], score: 200, time_limit: 30 },
+  mushroom_omelette: { request: ['egg_star','mushroom_slide'], food_spawn: ['egg','mushroom'], other_spawn: ['bread'], score: 200, time_limit: 30 },
+  omelette_rice: { request: ['egg_star','rice'], food_spawn: ['egg','rice'], other_spawn: ['shrimp'], score: 200, time_limit: 30 },
+  salmon_rice_bowl: { request: ['fried_salmon','rice'], food_spawn: ['salmon','rice'], other_spawn: ['mushroom'], score: 200, time_limit: 30 },
+  salmon_sushi: { request: ['salmon_slide','rice'], food_spawn: ['salmon','rice'], other_spawn: ['egg'], score: 200, time_limit: 30 },
+  shrimp_rice_bowl: { request: ['fried_shrimp','rice'], food_spawn: ['shrimp','rice'], other_spawn: ['tomato'], score: 200, time_limit: 30 },
+  veggie_salad: { request: ['mushroom_slide','tomato_slide'], food_spawn: ['mushroom','tomato'], other_spawn: ['bread'], score: 200, time_limit: 30 },
+  fish_sandwich: { request: ['bread_cook','fried_salmon','tomato_slide','bread_cook'], food_spawn: ['bread','bread','salmon','tomato'], other_spawn: ['mushroom'], score: 200, time_limit: 30 },
+  shrimp_fried_rice: { request: ['fried_rice','fried_shrimp','egg_star'], food_spawn: ['rice','shrimp','egg'], other_spawn: ['tomato'], score: 200, time_limit: 30 },
+};
+
+const LEVELS = [
+  { level: 1, max_game_time: 100, request_count: 5, recipes: ['fried_egg','mushroom_slide_dish','tomato_slide_dish','salmon_slide_dish'] },
+  { level: 2, max_game_time: 100, request_count: 5, recipes: ['grilled_shrimp','salmon_steak','fried_egg','salmon_slide_dish'] },
+  { level: 3, max_game_time: 100, request_count: 5, recipes: ['egg_toast','mushroom_omelette','veggie_salad','omelette_rice'] },
+  { level: 4, max_game_time: 100, request_count: 10, recipes: ['egg_toast','omelette_rice','salmon_rice_bowl','salmon_sushi','shrimp_rice_bowl','veggie_salad'] },
 ];
 
 const canvas = document.getElementById('game-canvas');
 const ctx = canvas.getContext('2d');
-let sessionMode = 'solo';
-let activePlayer = 0;
-let ws = null;
+let VW = 1280, VH = 720;
 let state = null;
-let lastFrame = performance.now();
 let sortCounter = 10;
-
-const particles = [];
+let lastFrame = performance.now();
 const floatTexts = [];
-
-function spawnSmoke(x, y, color = '#cbd5e1', count = 12) {
-  for (let i = 0; i < count; i++) {
-    const ang = Math.random() * Math.PI * 2;
-    const spd = 40 + Math.random() * 140;
-    particles.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 30, r: 8 + Math.random() * 12, life: 0.45 + Math.random() * 0.25, maxLife: 0.7, color });
-  }
-}
-function spawnFloat(x, y, text, color = '#ffd166') {
-  floatTexts.push({ x, y, text, color, life: 1.0, maxLife: 1.0 });
-}
-function setStatus(msg) { document.getElementById('status-msg').textContent = msg; }
+const smokePuffs = [];
 
 const drag = {
-  state: 'IDLE',
-  entity: null,
-  startPos: { x: 0, y: 0 },
-  curPos: { x: 0, y: 0 },
-  prevPos: { x: 0, y: 0 },
-  holdTimer: 0,
-  hasMovedTooMuch: false,
-  isPointerDown: false,
-  justDown: false,
-  justUp: false,
+  state: 'IDLE', entity: null,
+  startPos: { x: 0, y: 0 }, curPos: { x: 0, y: 0 }, prevPos: { x: 0, y: 0 },
+  holdTimer: 0, hasMovedTooMuch: false, isPointerDown: false, justDown: false, justUp: false,
   hoverTarget: null,
 };
 
-function newState(levelNum) {
-  const cfg = getLevelCfg(levelNum);
+function resizeCanvas() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  VW = window.innerWidth; VH = window.innerHeight;
+  canvas.width = Math.floor(VW * dpr);
+  canvas.height = Math.floor(VH * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resizeCanvas);
+
+function newState(lvl = 1) {
+  const cfg = LEVELS[Math.min(LEVELS.length - 1, lvl - 1)];
   sortCounter = 10;
   return {
-    level: cfg.level, cfg,
+    level: lvl, cfg,
     nextItemId: 1, nextOrderId: 1, nextPlateId: 1,
     totalScore: 0, completedOrders: 0, failedOrders: 0,
     timeRemaining: cfg.max_game_time,
-    spawnCooldown: 0.25,
-    gameOver: false, victory: false,
+    spawnCooldown: 0.2,
+    gameOver: false,
     items: {}, orders: {}, plates: {},
     tools: {
-      cut_board_1: { id: 'cut_board_1', type: TOOL.CUT_BOARD, working: false, source: '', result: '', count: 0, required: 0, owner: 0, shake: 0 },
-      pan_1: { id: 'pan_1', type: TOOL.PAN, working: false, source: '', result: '', count: 0, required: 0, owner: 0, shake: 0 },
+      cut_board_1: { id: 'cut_board_1', type: TOOL.CUT_BOARD, layer: 'Interactable', tag: 'Tool', kind: 'tool', working: false, source: '', result: '', count: 0, required: 0, shake: 0, x: VW * 0.62, y: VH * 0.72, w: 140, h: 105 },
+      pan_1: { id: 'pan_1', type: TOOL.PAN, layer: 'Interactable', tag: 'Tool', kind: 'tool', working: false, source: '', result: '', count: 0, required: 0, shake: 0, x: VW * 0.80, y: VH * 0.72, w: 135, h: 110 },
     },
   };
 }
 
-function spawnLooseItem(dataId, ownerId, originX = null, originY = null) {
+function getTrashRect() {
+  return { id: 'trash_1', kind: 'trash', layer: 'Interactable', tag: 'Trash', x: VW - 96, y: VH - 88, w: 90, h: 90 };
+}
+
+function spawnSmoke(x, y, color = '#e2e8f0', count = 10) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2, sp = 40 + Math.random() * 120;
+    smokePuffs.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 20, r: 9 + Math.random() * 11, life: 0.5, maxLife: 0.5, color });
+  }
+}
+
+function spawnLooseItem(dataId, ox = null, oy = null) {
   const id = state.nextItemId++;
-  const x = originX ?? (220 + Math.random() * 840);
-  const y = originY ?? (635 + Math.random() * 30);
-  const vx = (Math.random() - 0.5) * 320;
-  const vy = -(220 + Math.random() * 200);
   state.items[id] = {
-    id, kind: 'food', layer: 'Dragable', tag: 'Food',
-    data_id: dataId, owner: ownerId,
-    x, y, vx, vy, r: 34, sortOrder: ++sortCounter, baseSort: sortCounter,
+    id, kind: 'food', layer: 'Dragable', tag: 'Food', data_id: dataId,
+    x: ox ?? (VW * 0.25 + Math.random() * VW * 0.5),
+    y: oy ?? (VH * 0.58 + Math.random() * VH * 0.14),
+    vx: (Math.random() - 0.5) * 260,
+    vy: -(160 + Math.random() * 160),
+    r: 42, sortOrder: ++sortCounter,
   };
   return id;
 }
 
-function createOrder(ownerId = 0) {
+function createOrder() {
   const pool = state.cfg.recipes;
   const rid = pool[Math.floor(Math.random() * pool.length)];
   const menu = RECIPES[rid];
   const oid = state.nextOrderId++;
-  const activeCount = Object.keys(state.orders).length;
-  const x = Math.min(1040, Math.max(240, 250 + activeCount * 310 + (Math.random() - 0.5) * 40));
-  const y = 115 + (Math.random() - 0.5) * 20;
+  const cnt = Object.keys(state.orders).length;
   state.orders[oid] = {
     id: oid, kind: 'order', layer: 'Dragable', tag: 'Order',
-    recipe_id: rid, name: menu.name,
-    color: ORDER_COLORS[(oid - 1) % ORDER_COLORS.length],
     required: [...menu.request], collected: [],
     score: menu.score, time_limit: menu.time_limit, time_left: menu.time_limit,
-    phase: 'AWAITING', linkedPlateId: -1, owner: ownerId,
-    x, y, vx: (Math.random() - 0.5) * 60, vy: 50, w: 240, h: 122,
-    sortOrder: ++sortCounter, baseSort: sortCounter,
+    phase: 'AWAITING', linkedPlateId: -1,
+    x: Math.min(VW - 170, 210 + cnt * 240), y: VH * 0.30,
+    vx: 0, vy: 0, w: 206, h: 122, sortOrder: ++sortCounter,
   };
-  for (const r of menu.food_spawn) spawnLooseItem(r, ownerId);
-  for (const d of menu.other_spawn) spawnLooseItem(d, ownerId);
-}
-
-function dispatch(cmd) {
-  if (sessionMode === 'online_ws' && ws && ws.readyState === WebSocket.OPEN) {
-    ws.send(JSON.stringify({ kind: 'cmd', ...cmd }));
-  } else {
-    applyCommand(cmd);
-  }
+  for (const r of menu.food_spawn) spawnLooseItem(r);
+  for (const d of menu.other_spawn) spawnLooseItem(d);
 }
 
 function completeTool(st) {
-  const res = st.result; const owner = st.owner;
-  const station = STATIONS.find(s => s.id === st.id);
+  const res = st.result;
   st.working = false; st.source = ''; st.result = ''; st.count = 0; st.required = 0;
-  spawnLooseItem(res, owner, station.x + (Math.random() - 0.5) * 40, station.y + 75);
-  spawnSmoke(station.x, station.y, '#ffd166', 14);
+  spawnLooseItem(res, st.x + (Math.random() - 0.5) * 30, st.y - 35);
+  spawnSmoke(st.x, st.y, '#ffe066', 12);
   playSfx('cooked_finish');
-  setStatus(`${ITEMS[res].name} สุกแล้ว! เด้งออกจาก ${station.label}`);
 }
 
 function endGame(victory) {
-  state.gameOver = true; state.victory = victory;
+  state.gameOver = true;
   drag.state = 'IDLE'; drag.entity = null;
   playSfx('end_game');
-  document.getElementById('end-title').textContent = victory ? 'LEVEL CLEAR!' : 'TIME UP!';
-  document.getElementById('end-stats').textContent = `Orders: ${state.completedOrders} / ${state.cfg.request_count}  |  Score: ${state.totalScore}  |  Failed: ${state.failedOrders}`;
-  document.getElementById('btn-next-lvl').style.display = victory ? '' : 'none';
+  document.getElementById('end-title').textContent = victory ? 'KITCHEN CLEAR!' : 'TIME UP!';
+  document.getElementById('end-stats').textContent = `${state.totalScore}P  |  Orders: ${state.completedOrders} / ${state.cfg.request_count}`;
   document.getElementById('end-modal').style.display = 'flex';
 }
 
-function applyCommand(cmd) {
-  if (!state || state.gameOver) return;
-  const pid = cmd.player_id ?? 0;
-  const p = cmd.payload || {};
-  switch (cmd.type) {
-    case 0: {
-      const ord = state.orders[p.order_id];
-      if (!ord || ord.phase !== 'AWAITING') return;
-      const plateId = state.nextPlateId++;
-      const px = Math.max(130, Math.min(WORLD_W - 130, ord.x));
-      const py = Math.min(WORLD_H - 90, ord.y + 115);
-      state.plates[plateId] = {
-        id: plateId, kind: 'plate', layer: 'Dragable', tag: 'Ware',
-        orderId: ord.id, color: ord.color, contents: [],
-        x: px, y: py, vx: (Math.random() - 0.5) * 140, vy: 120, r: 44,
-        sortOrder: ++sortCounter, baseSort: sortCounter,
-      };
-      ord.linkedPlateId = plateId; ord.phase = 'ASSEMBLING';
-      spawnSmoke(px, py, ord.color, 10);
-      playSfx('pop');
-      setStatus(`HoldOrder สำเร็จ! เสก Plate #${plateId} ผูกกับ Order #${ord.id} (${ord.name})`);
-      break;
-    }
-    case 1: {
-      const it = state.items[p.item_id]; const st = state.tools[p.station_id];
-      if (!it || !st) return;
-      if (st.working) { setStatus(`อุปกรณ์กำลังทำงานอยู่!`); return; }
-      const fs = FOOD_STATES[it.data_id];
-      if (!fs || fs.tool !== st.type) { setStatus(`${ITEMS[it.data_id].name} ใช้กับอุปกรณ์นี้ไม่ได้!`); return; }
-      st.working = true; st.source = it.data_id; st.result = fs.result;
-      st.count = 0; st.required = fs.timer; st.owner = pid;
-      delete state.items[it.id];
-      playSfx(st.type === TOOL.CUT_BOARD ? 'pop' : 'frying');
-      setStatus(st.type === TOOL.CUT_BOARD
-        ? `วาง ${ITEMS[st.source].name} บนเขียงแล้ว — คลิกเขียง ${st.required} ครั้งเพื่อหั่น!`
-        : `ทอด ${ITEMS[st.source].name} บนกระทะ (${st.required} วิ)...`);
-      break;
-    }
-    case 2: {
-      const st = state.tools[p.station_id];
-      if (!st || !st.working || st.type !== TOOL.CUT_BOARD) return;
-      st.count++; st.shake = 0.14;
-      playSfx('cutting');
-      if (st.count >= st.required) completeTool(st);
-      else setStatus(`หั่น ${ITEMS[st.source].name} (${st.count}/${st.required})`);
-      break;
-    }
-    case 3: {
-      const st = state.tools[p.station_id];
-      if (!st || !st.working) return;
-      const station = STATIONS.find(s => s.id === st.id);
-      const raw = st.source; const owner = st.owner;
-      st.working = false; st.source = ''; st.result = ''; st.count = 0; st.required = 0;
-      spawnLooseItem(raw, owner, station.x, station.y + 70);
-      playSfx('pop');
-      setStatus(`ยกเลิกและคืน ${ITEMS[raw].name} ลงโต๊ะ`);
-      break;
-    }
-    case 4: {
-      const it = state.items[p.item_id]; const pl = state.plates[p.plate_id];
-      if (!it || !pl) return;
-      const ord = state.orders[pl.orderId];
-      if (!ord) return;
-      const need = ord.required.filter(x => x === it.data_id).length;
-      const have = ord.collected.filter(x => x === it.data_id).length;
-      if (have >= need) { setStatus(`${ITEMS[it.data_id].name} ไม่ตรงกับที่ Plate #${pl.id} ต้องการ!`); return; }
-      pl.contents.push(it.data_id); ord.collected.push(it.data_id);
-      delete state.items[it.id];
-      spawnSmoke(pl.x, pl.y, pl.color, 8);
-      playSfx('pop');
-      if (ord.collected.length === ord.required.length) {
-        setStatus(`Plate #${pl.id} ครบแล้ว! ลากจานไปวางทับ Order #${ord.id} เพื่อเสิร์ฟ!`);
-      } else {
-        setStatus(`ใส่ ${ITEMS[it.data_id].name} ลง Plate #${pl.id} (${ord.collected.length}/${ord.required.length})`);
-      }
-      break;
-    }
-    case 5: {
-      const pl = state.plates[p.plate_id]; const ord = state.orders[p.order_id];
-      if (!pl || !ord) return;
-      if (ord.linkedPlateId !== pl.id) { setStatus(`ต้องใช้ Plate #${ord.linkedPlateId} สำหรับ Order #${ord.id}!`); return; }
-      if (ord.collected.length < ord.required.length) { setStatus(`วัตถุดิบบนจานยังไม่ครบ (${ord.collected.length}/${ord.required.length})`); return; }
-      state.totalScore += ord.score; state.completedOrders++;
-      spawnSmoke(ord.x, ord.y, '#ffd166', 20);
-      spawnSmoke(pl.x, pl.y, pl.color, 14);
-      spawnFloat(ord.x, ord.y - 20, `+${ord.score} pts!`, '#ffd166');
-      delete state.plates[pl.id]; delete state.orders[ord.id];
-      playSfx('pop');
-      setStatus(`เสิร์ฟ #${ord.id} ${ord.name} สำเร็จ! (${state.completedOrders}/${state.cfg.request_count})`);
-      if (state.completedOrders >= state.cfg.request_count) { endGame(true); return; }
-      break;
-    }
-    case 6: {
-      const trash = STATIONS.find(s => s.id === 'trash_1');
-      if (p.plate_id && state.plates[p.plate_id]) {
-        const pl = state.plates[p.plate_id];
-        pl.contents = [];
-        if (state.orders[pl.orderId]) state.orders[pl.orderId].collected = [];
-        spawnSmoke(trash.x, trash.y, '#94a3b8', 10);
-        playSfx('pop'); setStatus(`ล้าง Plate #${pl.id} เรียบร้อย`);
-      } else if (p.item_id && state.items[p.item_id]) {
-        delete state.items[p.item_id];
-        spawnSmoke(trash.x, trash.y, '#94a3b8', 12);
-        playSfx('pop'); setStatus('ทิ้งวัตถุดิบลงถังขยะแล้ว');
-      }
-      break;
-    }
-    case 7: {
-      const it = state.items[p.item_id];
-      if (!it) return;
-      it.owner = p.target_player_id;
-      it.x = p.direction === 0 ? WORLD_W - 140 : 140;
-      it.y = 360 + (Math.random() - 0.5) * 120;
-      it.vx = p.direction === 0 ? -240 : 240;
-      it.vy = -120;
-      playSfx('pop');
-      setStatus(`ส่ง ${ITEMS[it.data_id].name} ข้ามฝั่งไป P${it.owner + 1} สำเร็จ!`);
-      break;
-    }
-  }
-  updateHud();
-}
-
-function getAllInteractables() {
-  const list = [...STATIONS];
-  for (const ord of Object.values(state.orders)) list.push(ord);
-  for (const pl of Object.values(state.plates)) list.push(pl);
-  for (const it of Object.values(state.items)) {
-    if (sessionMode === 'solo' || it.owner === activePlayer) list.push(it);
-  }
+function getAllEntities() {
+  const list = [state.tools.cut_board_1, state.tools.pan_1, getTrashRect()];
+  for (const o of Object.values(state.orders)) list.push(o);
+  for (const p of Object.values(state.plates)) list.push(p);
+  for (const i of Object.values(state.items)) list.push(i);
   return list;
 }
 
-function hitTestEntity(ent, px, py) {
+function hitTest(ent, px, py) {
   if (ent.r) {
     const dx = px - ent.x, dy = py - ent.y;
-    return (dx * dx + dy * dy) <= (ent.r + 6) * (ent.r + 6);
+    return dx * dx + dy * dy <= (ent.r + 8) * (ent.r + 8);
   }
   return px >= ent.x - ent.w / 2 && px <= ent.x + ent.w / 2 && py >= ent.y - ent.h / 2 && py <= ent.y + ent.h / 2;
 }
 
-function getAllCollidersAtPoint(px, py) {
-  const hits = getAllInteractables().filter(ent => hitTestEntity(ent, px, py));
+function getCollidersAt(px, py) {
+  const hits = getAllEntities().filter(e => hitTest(e, px, py));
   hits.sort((a, b) => {
     const lp = (LAYER_PRIORITY[b.layer] || 0) - (LAYER_PRIORITY[a.layer] || 0);
     if (lp !== 0) return lp;
@@ -583,44 +599,55 @@ function getAllCollidersAtPoint(px, py) {
   return hits;
 }
 
-function entitiesOverlap(a, b) {
-  const ax = a.x, ay = a.y, bx = b.x, by = b.y;
-  if (a.r && b.r) {
-    const dx = ax - bx, dy = ay - by;
-    return (dx * dx + dy * dy) < (a.r + b.r) * (a.r + b.r);
-  }
-  const aw = a.r ? a.r * 2 : a.w, ah = a.r ? a.r * 2 : a.h;
-  const bw = b.r ? b.r * 2 : b.w, bh = b.r ? b.r * 2 : b.h;
-  return Math.abs(ax - bx) < (aw + bw) * 0.5 && Math.abs(ay - by) < (ah + bh) * 0.5;
-}
-
-function findBestDropTarget(dragged, px, py) {
-  const hits = getAllCollidersAtPoint(px, py).filter(c => c !== dragged);
-  if (hits.length > 0) return hits[0];
-  const overlaps = getAllInteractables().filter(c => c !== dragged && entitiesOverlap(dragged, c));
-  overlaps.sort((a, b) => (TAG_PRIORITY[b.tag] || 0) - (TAG_PRIORITY[a.tag] || 0));
-  return overlaps[0] || null;
-}
-
-function handleStationClick(px, py) {
-  for (const stDef of STATIONS) {
-    if (stDef.kind !== 'tool') continue;
-    const st = state.tools[stDef.id];
-    if (!st.working) continue;
-    const cx = stDef.x + stDef.w / 2 - 20, cy = stDef.y - stDef.h / 2 + 20;
-    if ((px - cx) ** 2 + (py - cy) ** 2 <= 18 * 18) {
-      dispatch({ type: 3, player_id: activePlayer, payload: { station_id: st.id } });
-      return true;
+function resolveDrop(src, dst) {
+  if (src.kind === 'food') {
+    if (dst.kind === 'tool') {
+      const fs = FOOD_STATES[src.data_id];
+      if (!dst.working && fs && fs.tool === dst.type) {
+        dst.working = true; dst.source = src.data_id; dst.result = fs.result;
+        dst.count = 0; dst.required = fs.timer;
+        delete state.items[src.id];
+        playSfx(dst.type === TOOL.CUT_BOARD ? 'pop' : 'frying');
+      }
+    } else if (dst.kind === 'plate') {
+      const ord = state.orders[dst.orderId];
+      if (ord) {
+        const need = ord.required.filter(x => x === src.data_id).length;
+        const have = ord.collected.filter(x => x === src.data_id).length;
+        if (have < need) {
+          dst.contents.push(src.data_id); ord.collected.push(src.data_id);
+          delete state.items[src.id];
+          spawnSmoke(dst.x, dst.y, '#fff', 6);
+          playSfx('pop');
+        }
+      }
+    } else if (dst.kind === 'trash') {
+      delete state.items[src.id];
+      spawnSmoke(dst.x, dst.y, '#e2e8f0', 10);
+      playSfx('pop');
     }
-    if (st.type === TOOL.CUT_BOARD && hitTestEntity(stDef, px, py)) {
-      dispatch({ type: 2, player_id: activePlayer, payload: { station_id: st.id } });
-      return true;
+  } else if (src.kind === 'plate') {
+    if (dst.kind === 'order') {
+      if (dst.linkedPlateId === src.id && dst.collected.length === dst.required.length) {
+        state.totalScore += dst.score;
+        state.completedOrders++;
+        spawnSmoke(dst.x, dst.y, '#ffe066', 16);
+        floatTexts.push({ x: dst.x, y: dst.y - 20, text: `+${dst.score}P`, life: 1.0, maxLife: 1.0 });
+        delete state.plates[src.id];
+        delete state.orders[dst.id];
+        playSfx('pop');
+        if (state.completedOrders >= state.cfg.request_count) endGame(true);
+      }
+    } else if (dst.kind === 'trash') {
+      src.contents = [];
+      if (state.orders[src.orderId]) state.orders[src.orderId].collected = [];
+      spawnSmoke(dst.x, dst.y, '#e2e8f0', 8);
+      playSfx('pop');
     }
   }
-  return false;
 }
 
-function updateDragManager(dt) {
+function updateDrag(dt) {
   const px = drag.curPos.x, py = drag.curPos.y;
   const dist = Math.hypot(px - drag.startPos.x, py - drag.startPos.y);
 
@@ -632,168 +659,99 @@ function updateDragManager(dt) {
   }
 
   switch (drag.state) {
-    case 'IDLE': {
+    case 'IDLE':
       drag.hoverTarget = null;
       if (drag.justDown) {
-        const hits = getAllCollidersAtPoint(px, py);
-        const top = hits[0];
+        const top = getCollidersAt(px, py)[0];
         if (!top || top.layer !== 'Dragable') {
-          handleStationClick(px, py);
+          const cb = state.tools.cut_board_1;
+          if (cb.working && hitTest(cb, px, py)) {
+            cb.count++; cb.shake = 0.14;
+            playSfx('cutting');
+            if (cb.count >= cb.required) completeTool(cb);
+          }
         } else {
           drag.entity = top;
           drag.startPos = { x: px, y: py };
           drag.prevPos = { x: top.x, y: top.y };
-          drag.holdTimer = 0;
-          drag.hasMovedTooMuch = false;
-          drag.entity.baseSort = drag.entity.sortOrder;
+          drag.holdTimer = 0; drag.hasMovedTooMuch = false;
           drag.entity.sortOrder = ++sortCounter + 1000;
           drag.state = 'GRABBED';
           canvas.classList.add('dragging');
         }
       }
       break;
-    }
-    case 'GRABBED': {
-      if (drag.justUp || !drag.isPointerDown) {
-        drag.state = 'RELEASE';
-      } else {
-        drag.state = 'MOVE';
-      }
+    case 'GRABBED':
+      drag.state = (drag.justUp || !drag.isPointerDown) ? 'RELEASE' : 'MOVE';
       break;
-    }
-    case 'MOVE': {
-      if (drag.justUp || !drag.isPointerDown) {
-        drag.state = 'RELEASE';
-        break;
-      }
+    case 'MOVE':
+      if (drag.justUp || !drag.isPointerDown) { drag.state = 'RELEASE'; break; }
       const ent = drag.entity;
       drag.prevPos = { x: ent.x, y: ent.y };
-      const dx = px - ent.x, dy = py - ent.y;
-      const d = Math.hypot(dx, dy);
+      const dx = px - ent.x, dy = py - ent.y, d = Math.hypot(dx, dy);
       const step = DRAG_SPEED * dt;
-      if (d <= step) { ent.x = px; ent.y = py; }
-      else { ent.x += (dx / d) * step; ent.y += (dy / d) * step; }
+      if (d <= step) { ent.x = px; ent.y = py; } else { ent.x += (dx / d) * step; ent.y += (dy / d) * step; }
       ent.vx = (ent.x - drag.prevPos.x) / Math.max(0.008, dt) * 0.35;
       ent.vy = (ent.y - drag.prevPos.y) / Math.max(0.008, dt) * 0.35;
-
-      drag.hoverTarget = findBestDropTarget(ent, px, py);
-
-      if (!drag.hasMovedTooMuch && dist > HOLD_MOVE_TOLERANCE) {
-        drag.hasMovedTooMuch = true;
-      }
+      drag.hoverTarget = getCollidersAt(px, py).find(c => c !== ent) || null;
+      if (!drag.hasMovedTooMuch && dist > HOLD_MOVE_TOLERANCE) drag.hasMovedTooMuch = true;
       if (!drag.hasMovedTooMuch) {
         drag.holdTimer += dt;
         if (drag.holdTimer >= HOLD_THRESHOLD) {
           drag.state = 'HOLD';
           if (ent.kind === 'order' && ent.phase === 'AWAITING') {
-            dispatch({ type: 0, player_id: activePlayer, payload: { order_id: ent.id } });
+            const pid = state.nextPlateId++;
+            state.plates[pid] = {
+              id: pid, kind: 'plate', layer: 'Dragable', tag: 'Ware',
+              orderId: ent.id, contents: [],
+              x: ent.x, y: Math.min(VH - 120, ent.y + 115), vx: 0, vy: 120, r: 50,
+              sortOrder: ++sortCounter,
+            };
+            ent.linkedPlateId = pid; ent.phase = 'ASSEMBLING';
+            spawnSmoke(ent.x, ent.y + 110, '#fff', 10);
+            playSfx('pop');
           }
         }
       }
       break;
-    }
-    case 'HOLD': {
-      if (drag.justUp || !drag.isPointerDown) {
-        drag.state = 'RELEASE';
-      } else if (dist > HOLD_MOVE_TOLERANCE) {
-        drag.hasMovedTooMuch = true;
-        drag.state = 'MOVE';
-      }
+    case 'HOLD':
+      if (drag.justUp || !drag.isPointerDown) drag.state = 'RELEASE';
+      else if (dist > HOLD_MOVE_TOLERANCE) { drag.hasMovedTooMuch = true; drag.state = 'MOVE'; }
       break;
-    }
-    case 'RELEASE': {
-      const ent = drag.entity;
+    case 'RELEASE':
       canvas.classList.remove('dragging');
-      if (ent) {
-        ent.sortOrder = ++sortCounter;
-        const maxV = 480;
-        const spd = Math.hypot(ent.vx, ent.vy);
-        if (spd > maxV) { ent.vx = (ent.vx / spd) * maxV; ent.vy = (ent.vy / spd) * maxV; }
-        const target = findBestDropTarget(ent, px, py);
-        if (target) {
-          drag.state = 'DROPPED';
-          resolveDrop(ent, target);
-        }
+      if (drag.entity) {
+        drag.entity.sortOrder = ++sortCounter;
+        const target = getCollidersAt(px, py).find(c => c !== drag.entity);
+        if (target) resolveDrop(drag.entity, target);
       }
-      drag.entity = null;
-      drag.hoverTarget = null;
-      drag.state = 'IDLE';
+      drag.entity = null; drag.hoverTarget = null; drag.state = 'IDLE';
       break;
-    }
   }
-  drag.justDown = false;
-  drag.justUp = false;
-  document.getElementById('hud-drag').textContent = `Drag: ${drag.state}`;
-}
-
-function resolveDrop(source, target) {
-  if (source.kind === 'food') {
-    if (target.kind === 'tool') {
-      dispatch({ type: 1, player_id: activePlayer, payload: { item_id: source.id, station_id: target.id } });
-    } else if (target.kind === 'plate') {
-      dispatch({ type: 4, player_id: activePlayer, payload: { item_id: source.id, plate_id: target.id } });
-    } else if (target.kind === 'trash') {
-      dispatch({ type: 6, player_id: activePlayer, payload: { item_id: source.id } });
-    } else if (target.kind === 'arrow') {
-      if (sessionMode === 'solo') setStatus('Arrow L/R ใช้ส่งวัตถุดิบในโหมด 2P / Online Co-op');
-      else dispatch({ type: 7, player_id: activePlayer, payload: { item_id: source.id, direction: target.dir, target_player_id: activePlayer === 0 ? 1 : 0 } });
-    }
-  } else if (source.kind === 'plate') {
-    if (target.kind === 'order') {
-      dispatch({ type: 5, player_id: activePlayer, payload: { plate_id: source.id, order_id: target.id } });
-    } else if (target.kind === 'trash') {
-      dispatch({ type: 6, player_id: activePlayer, payload: { plate_id: source.id } });
-    }
-  }
+  drag.justDown = false; drag.justUp = false;
 }
 
 function updatePhysics(dt) {
-  const bodies = [];
-  for (const it of Object.values(state.items)) {
-    if (sessionMode === 'solo' || it.owner === activePlayer) bodies.push(it);
-  }
-  for (const pl of Object.values(state.plates)) bodies.push(pl);
-  for (const ord of Object.values(state.orders)) bodies.push(ord);
-
+  const bodies = [...Object.values(state.items), ...Object.values(state.plates), ...Object.values(state.orders)];
   const damp = Math.pow(0.06, dt);
-  const wallLeft = 78, wallRight = WORLD_W - 78, wallTop = 14, wallBottom = WORLD_H - 14;
-
   for (const b of bodies) {
     if (b === drag.entity) continue;
-    b.x += b.vx * dt;
-    b.y += b.vy * dt;
-    b.vx *= damp;
-    b.vy *= damp;
-    if (Math.abs(b.vx) < 2) b.vx = 0;
-    if (Math.abs(b.vy) < 2) b.vy = 0;
-
-    const hw = b.r ? b.r : b.w / 2;
-    const hh = b.r ? b.r : b.h / 2;
-    if (b.x - hw < wallLeft) { b.x = wallLeft + hw; b.vx = Math.abs(b.vx) * 0.55; }
-    if (b.x + hw > wallRight) { b.x = wallRight - hw; b.vx = -Math.abs(b.vx) * 0.55; }
-    if (b.y - hh < wallTop) { b.y = wallTop + hh; b.vy = Math.abs(b.vy) * 0.55; }
-    if (b.y + hh > wallBottom) { b.y = wallBottom - hh; b.vy = -Math.abs(b.vy) * 0.55; }
+    b.x += b.vx * dt; b.y += b.vy * dt;
+    b.vx *= damp; b.vy *= damp;
+    const hw = b.r || b.w / 2, hh = b.r || b.h / 2;
+    if (b.x - hw < 12) { b.x = 12 + hw; b.vx = Math.abs(b.vx) * 0.55; }
+    if (b.x + hw > VW - 12) { b.x = VW - 12 - hw; b.vx = -Math.abs(b.vx) * 0.55; }
+    if (b.y - hh < 12) { b.y = 12 + hh; b.vy = Math.abs(b.vy) * 0.55; }
+    if (b.y + hh > VH - 48) { b.y = VH - 48 - hh; b.vy = -Math.abs(b.vy) * 0.55; }
   }
-
   const circles = bodies.filter(b => b.r && b !== drag.entity);
   for (let i = 0; i < circles.length; i++) {
     for (let j = i + 1; j < circles.length; j++) {
       const a = circles[i], b = circles[j];
-      const dx = b.x - a.x, dy = b.y - a.y;
-      const dist = Math.hypot(dx, dy);
-      const minDist = a.r + b.r;
-      if (dist > 0.01 && dist < minDist) {
-        const nx = dx / dist, ny = dy / dist;
-        const overlap = (minDist - dist) * 0.5;
-        a.x -= nx * overlap; a.y -= ny * overlap;
-        b.x += nx * overlap; b.y += ny * overlap;
-        const rvx = b.vx - a.vx, rvy = b.vy - a.vy;
-        const vn = rvx * nx + rvy * ny;
-        if (vn < 0) {
-          const imp = -0.65 * vn;
-          a.vx -= imp * nx; a.vy -= imp * ny;
-          b.vx += imp * nx; b.vy += imp * ny;
-        }
+      const dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy), minD = a.r + b.r;
+      if (dist > 0.01 && dist < minD) {
+        const nx = dx / dist, ny = dy / dist, ov = (minD - dist) * 0.5;
+        a.x -= nx * ov; a.y -= ny * ov; b.x += nx * ov; b.y += ny * ov;
       }
     }
   }
@@ -801,407 +759,263 @@ function updatePhysics(dt) {
 
 function tick(dt) {
   if (!state || state.gameOver) return;
-  updateDragManager(dt);
+  state.tools.cut_board_1.x = VW * 0.62; state.tools.cut_board_1.y = VH * 0.72;
+  state.tools.pan_1.x = VW * 0.80; state.tools.pan_1.y = VH * 0.72;
+
+  updateDrag(dt);
   updatePhysics(dt);
 
   state.timeRemaining = Math.max(0, state.timeRemaining - dt);
-  if (state.timeRemaining <= 0) {
-    endGame(state.completedOrders >= state.cfg.request_count);
-    return;
-  }
+  if (state.timeRemaining <= 0) { endGame(state.completedOrders >= state.cfg.request_count); return; }
 
-  for (const st of Object.values(state.tools)) {
-    if (st.shake > 0) st.shake = Math.max(0, st.shake - dt);
-  }
+  for (const st of Object.values(state.tools)) if (st.shake > 0) st.shake = Math.max(0, st.shake - dt);
   const pan = state.tools.pan_1;
-  if (pan.working) {
-    pan.count += dt;
-    if (pan.count >= pan.required) completeTool(pan);
-  }
+  if (pan.working) { pan.count += dt; if (pan.count >= pan.required) completeTool(pan); }
 
   for (const ord of Object.values(state.orders)) {
     ord.time_left -= dt;
     if (ord.time_left <= 0) {
-      spawnSmoke(ord.x, ord.y, '#e63946', 16);
-      if (ord.linkedPlateId !== -1 && state.plates[ord.linkedPlateId]) {
-        const pl = state.plates[ord.linkedPlateId];
-        spawnSmoke(pl.x, pl.y, '#e63946', 10);
-        delete state.plates[ord.linkedPlateId];
-      }
+      if (ord.linkedPlateId !== -1) delete state.plates[ord.linkedPlateId];
       delete state.orders[ord.id];
       state.failedOrders++;
-      setStatus(`Order #${ord.id} (${ord.name}) หมดเวลา! ทำลายออเดอร์และจานแล้ว`);
     }
   }
-
   if (Object.keys(state.orders).length < 3) {
     state.spawnCooldown -= dt;
-    if (state.spawnCooldown <= 0) {
-      createOrder(0);
-      state.spawnCooldown = 9.0;
-    }
+    if (state.spawnCooldown <= 0) { createOrder(); state.spawnCooldown = 9.0; }
   }
-
-  for (let i = particles.length - 1; i >= 0; i--) {
-    const p = particles[i];
-    p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
-    if (p.life <= 0) particles.splice(i, 1);
+  for (let i = smokePuffs.length - 1; i >= 0; i--) {
+    const p = smokePuffs[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+    if (p.life <= 0) smokePuffs.splice(i, 1);
   }
   for (let i = floatTexts.length - 1; i >= 0; i--) {
-    const f = floatTexts[i];
-    f.y -= 48 * dt; f.life -= dt;
+    const f = floatTexts[i]; f.y -= 45 * dt; f.life -= dt;
     if (f.life <= 0) floatTexts.splice(i, 1);
   }
-
-  updateHud();
 }
 
-function updateHud() {
-  document.getElementById('hud-quest').textContent = `Orders: ${state.completedOrders} / ${state.cfg.request_count}`;
-  document.getElementById('hud-score').textContent = `Score: ${state.totalScore}`;
-  const m = String(Math.floor(state.timeRemaining / 60)).padStart(2, '0');
-  const s = String(Math.floor(state.timeRemaining % 60)).padStart(2, '0');
-  const tEl = document.getElementById('hud-timer');
-  tEl.textContent = `${m}:${s}`;
-  tEl.classList.toggle('low', state.timeRemaining <= 20);
-}
-
-function roundRect(x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
-
-function drawSprite(key, x, y, size) {
+function drawImg(key, x, y, maxSize, alpha = 1) {
   const img = IMGS[key];
-  if (img && img.complete && img.naturalWidth > 0) {
-    const aspect = img.naturalWidth / img.naturalHeight;
-    let dw = size, dh = size;
-    if (aspect > 1) dh = size / aspect; else dw = size * aspect;
-    ctx.drawImage(img, x - dw / 2, y - dh / 2, dw, dh);
-  } else {
-    ctx.fillStyle = '#475569';
-    ctx.beginPath(); ctx.arc(x, y, size * 0.4, 0, Math.PI * 2); ctx.fill();
-  }
+  if (!img || !img.complete || !img.naturalWidth) return;
+  const asp = img.naturalWidth / img.naturalHeight;
+  let w = maxSize, h = maxSize;
+  if (asp > 1) h = maxSize / asp; else w = maxSize * asp;
+  ctx.save(); ctx.globalAlpha = alpha;
+  ctx.drawImage(img, x - w / 2, y - h / 2, w, h);
+  ctx.restore();
+}
+
+function drawImgWH(key, x, y, w, h, alpha = 1) {
+  const img = IMGS[key];
+  if (!img || !img.complete || !img.naturalWidth) return;
+  ctx.save(); ctx.globalAlpha = alpha;
+  ctx.drawImage(img, x - w / 2, y - h / 2, w, h);
+  ctx.restore();
 }
 
 function render() {
-  ctx.clearRect(0, 0, WORLD_W, WORLD_H);
-
-  ctx.fillStyle = '#182032';
-  ctx.fillRect(0, 0, WORLD_W, WORLD_H);
-  ctx.strokeStyle = 'rgba(255,255,255,0.035)';
-  ctx.lineWidth = 1;
-  for (let x = 80; x < WORLD_W - 80; x += 64) {
-    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, WORLD_H); ctx.stroke();
-  }
-  for (let y = 0; y < WORLD_H; y += 64) {
-    ctx.beginPath(); ctx.moveTo(80, y); ctx.lineTo(WORLD_W - 80, y); ctx.stroke();
+  if (IMGS.game_bg.complete && IMGS.game_bg.naturalWidth) {
+    ctx.drawImage(IMGS.game_bg, 0, 0, VW, VH);
+  } else {
+    ctx.fillStyle = '#47847e'; ctx.fillRect(0, 0, VW, VH);
   }
 
-  ctx.strokeStyle = '#334155';
-  ctx.lineWidth = 3;
-  ctx.strokeRect(76, 12, WORLD_W - 152, WORLD_H - 24);
+  if (drag.state === 'MOVE' || drag.state === 'HOLD') {
+    const ay = VH * 0.48;
+    ctx.save();
+    ctx.globalAlpha = 0.28;
+    drawImgWH('arrow', VW * 0.19, ay, 140, 140);
+    ctx.translate(VW * 0.81, ay); ctx.scale(-1, 1);
+    drawImgWH('arrow', 0, 0, 140, 140);
+    ctx.restore();
+    ctx.save();
+    ctx.globalAlpha = 0.28; ctx.fillStyle = '#0f2b28';
+    ctx.font = 'italic 900 54px "Trebuchet MS", system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('DRAG TO SENT', VW * 0.5, ay);
+    ctx.restore();
+  }
 
-  for (const stDef of STATIONS) {
-    const isHover = drag.hoverTarget === stDef;
-    if (stDef.kind === 'arrow') {
-      const active = sessionMode !== 'solo';
-      roundRect(stDef.x - stDef.w / 2, stDef.y - stDef.h / 2, stDef.w, stDef.h, 14);
-      ctx.fillStyle = isHover ? 'rgba(46,196,182,0.28)' : 'rgba(30,41,59,0.72)';
-      ctx.fill();
-      ctx.strokeStyle = isHover ? '#2ec4b6' : (active ? '#f4a261' : '#334155');
-      ctx.setLineDash([7, 5]); ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
-      ctx.fillStyle = active ? '#f4a261' : '#64748b';
-      ctx.font = 'bold 26px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(stDef.dir === 0 ? '⬅' : '➡', stDef.x, stDef.y - 16);
-      ctx.font = 'bold 11px system-ui';
-      ctx.fillText(stDef.dir === 0 ? 'SEND L' : 'SEND R', stDef.x, stDef.y + 18);
-    } else if (stDef.kind === 'tool') {
-      const st = state.tools[stDef.id];
-      const shakeX = st.shake > 0 ? Math.sin(st.shake * 70) * 6 : 0;
-      const sx = stDef.x + shakeX, sy = stDef.y;
-      roundRect(sx - stDef.w / 2, sy - stDef.h / 2, stDef.w, stDef.h, 18);
-      ctx.fillStyle = isHover ? '#203a47' : '#20283d';
-      ctx.fill();
-      ctx.strokeStyle = isHover ? '#2ec4b6' : (st.working ? (st.type === TOOL.CUT_BOARD ? '#f4a261' : '#f97316') : '#3b496b');
-      ctx.lineWidth = isHover || st.working ? 3 : 2;
-      ctx.stroke();
+  const tr = getTrashRect();
+  drawImg('trash', tr.x, tr.y, 68, (drag.state === 'MOVE' || drag.hoverTarget === tr) ? 1.0 : 0.45);
 
-      ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-      ctx.fillText(stDef.label, sx, sy - stDef.h / 2 + 10);
-
-      drawSprite(st.type === TOOL.CUT_BOARD ? 'cut_board' : 'pan', sx, sy - 2, 92);
-      if (st.working) {
-        drawSprite(st.source, sx, sy - 6, 56);
-        const pct = Math.min(1, st.count / Math.max(0.01, st.required));
-        const bw = stDef.w - 36, bx = sx - bw / 2, by = sy + stDef.h / 2 - 26;
-        roundRect(bx, by, bw, 12, 6); ctx.fillStyle = '#0f172a'; ctx.fill();
-        roundRect(bx, by, bw * pct, 12, 6); ctx.fillStyle = st.type === TOOL.CUT_BOARD ? '#f4a261' : '#2ec4b6'; ctx.fill();
-        ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 12px system-ui'; ctx.textBaseline = 'bottom';
-        ctx.fillText(st.type === TOOL.CUT_BOARD ? `คลิกหั่น! (${st.count}/${st.required})` : `${Math.ceil(st.required - st.count)}s`, sx, by - 4);
-        const cx = sx + stDef.w / 2 - 20, cy = sy - stDef.h / 2 + 20;
-        ctx.beginPath(); ctx.arc(cx, cy, 13, 0, Math.PI * 2);
-        ctx.fillStyle = '#b45309'; ctx.fill();
-        ctx.fillStyle = '#fff'; ctx.font = 'bold 13px system-ui'; ctx.textBaseline = 'middle';
-        ctx.fillText('✕', cx, cy + 1);
-      } else {
-        ctx.fillStyle = '#64748b'; ctx.font = '11px system-ui'; ctx.textBaseline = 'bottom';
-        ctx.fillText(st.type === TOOL.CUT_BOARD ? 'Mushroom / Salmon / Tomato' : 'Bread/Egg/Rice/Shrimp/SalmonSlide', sx, sy + stDef.h / 2 - 10);
-      }
-    } else if (stDef.kind === 'trash') {
-      roundRect(stDef.x - stDef.w / 2, stDef.y - stDef.h / 2, stDef.w, stDef.h, 18);
-      ctx.fillStyle = isHover ? '#42202a' : '#20283d';
-      ctx.fill();
-      ctx.strokeStyle = isHover ? '#e63946' : '#3b496b';
-      ctx.lineWidth = isHover ? 3 : 2; ctx.stroke();
-      ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-      ctx.fillText('TRASH', stDef.x, stDef.y - stDef.h / 2 + 12);
-      ctx.font = '42px system-ui'; ctx.textBaseline = 'middle';
-      ctx.fillText('🗑️', stDef.x, stDef.y + 2);
-      ctx.fillStyle = '#64748b'; ctx.font = '11px system-ui'; ctx.textBaseline = 'bottom';
-      ctx.fillText('ทิ้งของหลอก / ล้างจาน', stDef.x, stDef.y + stDef.h / 2 - 12);
+  for (const st of Object.values(state.tools)) {
+    const sx = st.x + (st.shake > 0 ? Math.sin(st.shake * 70) * 6 : 0);
+    const sy = st.y;
+    if (st.type === TOOL.CUT_BOARD) {
+      drawImg('cut_board_s', sx + 4, sy + 10, 148, 0.55);
+      drawImg('cut_board', sx, sy, 148);
+    } else {
+      drawImg('pan_s', sx + 4, sy + 10, 148, 0.55);
+      drawImg('pan', sx, sy, 148);
+    }
+    if (st.working) {
+      drawImg(st.source, sx, sy - 6, 76);
+      const pct = Math.min(1, st.count / Math.max(0.01, st.required));
+      drawImg('circle_bg', sx, sy - 68, 46, 0.9);
+      ctx.save();
+      ctx.beginPath(); ctx.arc(sx, sy - 68, 17, -Math.PI / 2, -Math.PI / 2 + pct * Math.PI * 2);
+      ctx.strokeStyle = '#ffd400'; ctx.lineWidth = 6; ctx.stroke();
+      ctx.restore();
     }
   }
 
-  const draggables = [];
-  for (const ord of Object.values(state.orders)) draggables.push(ord);
-  for (const pl of Object.values(state.plates)) draggables.push(pl);
-  for (const it of Object.values(state.items)) {
-    if (sessionMode === 'solo' || it.owner === activePlayer) draggables.push(it);
-  }
-  draggables.sort((a, b) => a.sortOrder - b.sortOrder);
+  const list = [...Object.values(state.orders), ...Object.values(state.plates), ...Object.values(state.items)];
+  list.sort((a, b) => a.sortOrder - b.sortOrder);
 
-  for (const ent of draggables) {
+  for (const ent of list) {
     const isDragged = drag.entity === ent;
-    const isHover = drag.hoverTarget === ent;
-    const lift = isDragged ? 1.07 : 1.0;
+    const sc = isDragged ? 1.08 : 1.0;
+    const shOff = isDragged ? 16 : 8;
 
     ctx.save();
     ctx.translate(ent.x, ent.y);
-    ctx.scale(lift, lift);
-
-    ctx.shadowColor = isDragged ? 'rgba(0,0,0,0.65)' : 'rgba(0,0,0,0.35)';
-    ctx.shadowBlur = isDragged ? 22 : 8;
-    ctx.shadowOffsetY = isDragged ? 12 : 4;
+    ctx.scale(sc, sc);
 
     if (ent.kind === 'order') {
-      const hw = ent.w / 2, hh = ent.h / 2;
-      const isComplete = ent.phase === 'ASSEMBLING' && ent.collected.length === ent.required.length;
-      roundRect(-hw, -hh, ent.w, ent.h, 14);
-      ctx.fillStyle = isHover ? '#1e3a46' : '#1f273b';
-      ctx.fill();
-      ctx.shadowColor = 'transparent';
-      ctx.strokeStyle = isHover ? '#2ec4b6' : ent.color;
-      ctx.lineWidth = isHover || isComplete ? 3.5 : 2.5;
-      if (ent.phase === 'AWAITING') ctx.setLineDash([7, 4]);
-      ctx.stroke(); ctx.setLineDash([]);
-
-      ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 13.5px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      ctx.fillText(`#${ent.id} ${ent.name}`, -hw + 12, -hh + 10);
-      ctx.fillStyle = '#ffd166'; ctx.textAlign = 'right';
-      ctx.fillText(`+${ent.score}`, hw - 12, -hh + 10);
-
-      const remain = [...ent.collected];
-      const spacing = Math.min(48, (ent.w - 28) / Math.max(1, ent.required.length));
-      const startX = -((ent.required.length - 1) * spacing) / 2;
-      ent.required.forEach((req, idx) => {
-        const ix = startX + idx * spacing, iy = -2;
-        const fIdx = remain.indexOf(req);
-        const done = fIdx !== -1;
-        if (done) remain.splice(fIdx, 1);
-        ctx.beginPath(); ctx.arc(ix, iy, 19, 0, Math.PI * 2);
-        ctx.fillStyle = done ? '#14453d' : '#2a344d'; ctx.fill();
-        ctx.strokeStyle = done ? '#2ec4b6' : '#475569'; ctx.lineWidth = 1.5; ctx.stroke();
-        drawSprite(req, ix, iy, 28);
-        if (done) {
-          ctx.fillStyle = '#2ec4b6'; ctx.font = 'bold 14px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.fillText('✓', ix + 12, iy - 12);
-        }
-      });
-
-      ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.font = 'bold 11px system-ui';
-      if (ent.phase === 'AWAITING') {
-        ctx.fillStyle = '#f4a261';
-        ctx.fillText('กดค้าง 0.5 วิ เพื่อเสกจาน (HoldOrder)', 0, hh - 19);
-      } else {
-        ctx.fillStyle = isComplete ? '#2ec4b6' : '#94a3b8';
-        ctx.fillText(isComplete ? `พร้อมเสิร์ฟ! ลาก Plate #${ent.linkedPlateId} มาวางทับ` : `ผูกกับ Plate #${ent.linkedPlateId} (${ent.collected.length}/${ent.required.length})`, 0, hh - 19);
-      }
+      drawImgWH('order_shadow', 0, shOff, ent.w + 8, ent.h + 8, 0.65);
+      drawImgWH('order_base', 0, 0, ent.w, ent.h);
 
       const pct = Math.max(0, Math.min(1, ent.time_left / ent.time_limit));
-      roundRect(-hw + 12, hh - 13, ent.w - 24, 6, 3); ctx.fillStyle = '#0f172a'; ctx.fill();
-      roundRect(-hw + 12, hh - 13, (ent.w - 24) * pct, 6, 3); ctx.fillStyle = pct < 0.28 ? '#e63946' : '#2ec4b6'; ctx.fill();
-    }
-    else if (ent.kind === 'plate') {
-      const ord = state.orders[ent.orderId];
-      const complete = ord && ord.collected.length === ord.required.length;
-      ctx.beginPath(); ctx.arc(0, 0, ent.r, 0, Math.PI * 2);
-      ctx.fillStyle = isHover ? '#1e3a46' : '#242e45'; ctx.fill();
-      ctx.shadowColor = 'transparent';
-      ctx.strokeStyle = complete ? '#2ec4b6' : ent.color;
-      ctx.lineWidth = complete || isHover ? 4 : 3; ctx.stroke();
+      drawImgWH('order_slider_bg', 0, -ent.h / 2 - 20, ent.w, 22);
+      if (pct > 0.02) {
+        const bw = (ent.w - 10) * pct;
+        ctx.save();
+        ctx.fillStyle = pct < 0.28 ? '#e63946' : '#f2c100';
+        ctx.fillRect(-ent.w / 2 + 5, -ent.h / 2 - 28, bw, 16);
+        ctx.restore();
+      }
 
-      drawSprite('plate', 0, 0, 74);
-      ent.contents.forEach((cid, i) => {
-        const ox = (i - (ent.contents.length - 1) / 2) * 14;
-        drawSprite(cid, ox, -4, 40);
+      const isComplete = ent.phase === 'ASSEMBLING' && ent.collected.length === ent.required.length;
+      const stKey = ent.phase === 'AWAITING' ? 'order_s1' : (isComplete ? 'order_s3' : 'order_s2');
+      drawImg(stKey, 50, -8, 54);
+
+      const rem = [...ent.collected];
+      ent.required.forEach((req, idx) => {
+        const ix = -62 + (idx % 2) * 34;
+        const iy = -18 + Math.floor(idx / 2) * 34;
+        const fi = rem.indexOf(req);
+        const done = fi !== -1;
+        if (done) rem.splice(fi, 1);
+        drawImg(req, ix, iy, 30, done ? 0.35 : 1.0);
       });
 
-      roundRect(-42, ent.r - 8, 84, 20, 8);
-      ctx.fillStyle = '#0f172a'; ctx.fill();
-      ctx.strokeStyle = ent.color; ctx.lineWidth = 1.5; ctx.stroke();
-      ctx.fillStyle = ent.color; ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(`P#${ent.id} → #${ent.orderId}`, 0, ent.r + 2);
+      ctx.fillStyle = '#5a5f6b'; ctx.font = 'italic 900 18px "Trebuchet MS", system-ui';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.fillText(`${ent.score}P`, 48, ent.h / 2 - 14);
+    }
+    else if (ent.kind === 'plate') {
+      drawImg('plate_s', 2, shOff + 4, 114, 0.55);
+      drawImg('plate', 0, 0, 114);
+      ent.contents.forEach((c, i) => {
+        const ox = (i - (ent.contents.length - 1) / 2) * 16;
+        drawImg(c, ox, -4, 58);
+      });
     }
     else if (ent.kind === 'food') {
-      ctx.beginPath(); ctx.arc(0, 0, ent.r, 0, Math.PI * 2);
-      ctx.fillStyle = '#263047'; ctx.fill();
-      ctx.shadowColor = 'transparent';
-      ctx.strokeStyle = isDragged ? '#2ec4b6' : '#475569';
-      ctx.lineWidth = isDragged ? 3 : 1.5; ctx.stroke();
-
-      drawSprite(ent.data_id, 0, -3, 50);
-      ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 10px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-      ctx.fillText(ITEMS[ent.data_id].name, 0, ent.r - 12);
+      const sk = FOOD_SHADOW[ent.data_id];
+      if (sk) drawImg(sk, 2, shOff + 8, 86, 0.55);
+      else {
+        ctx.fillStyle = 'rgba(0,0,0,0.28)';
+        ctx.beginPath(); ctx.ellipse(2, shOff + 24, 30, 10, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      drawImg(ent.data_id, 0, 0, 88);
     }
-
     ctx.restore();
   }
 
   if (drag.state === 'MOVE' && drag.entity && drag.entity.kind === 'order' && drag.entity.phase === 'AWAITING' && !drag.hasMovedTooMuch && drag.holdTimer > 0.04) {
     const pct = Math.min(1, drag.holdTimer / HOLD_THRESHOLD);
     ctx.save();
-    ctx.beginPath();
-    ctx.arc(drag.curPos.x, drag.curPos.y, 32, -Math.PI / 2, -Math.PI / 2 + pct * Math.PI * 2);
-    ctx.strokeStyle = '#ffd166';
-    ctx.lineWidth = 6;
-    ctx.lineCap = 'round';
-    ctx.stroke();
+    ctx.beginPath(); ctx.arc(drag.curPos.x, drag.curPos.y, 34, -Math.PI / 2, -Math.PI / 2 + pct * Math.PI * 2);
+    ctx.strokeStyle = '#ffd400'; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.stroke();
     ctx.restore();
   }
 
-  for (const p of particles) {
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-    ctx.fillStyle = p.color;
-    ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (1.2 - 0.5 * (p.life / p.maxLife)), 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
+  for (const p of smokePuffs) {
+    ctx.save(); ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
   }
   for (const f of floatTexts) {
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, f.life / f.maxLife);
-    ctx.fillStyle = f.color;
-    ctx.font = 'bold 26px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.shadowColor = 'rgba(0,0,0,0.8)'; ctx.shadowBlur = 8;
-    ctx.fillText(f.text, f.x, f.y);
-    ctx.restore();
-  }
-}
-
-function resizeCanvas() {
-  const wrap = document.getElementById('arena-wrap');
-  const rw = wrap.clientWidth - 16, rh = wrap.clientHeight - 16;
-  const scale = Math.max(0.2, Math.min(rw / WORLD_W, rh / WORLD_H));
-  canvas.style.width = `${Math.floor(WORLD_W * scale)}px`;
-  canvas.style.height = `${Math.floor(WORLD_H * scale)}px`;
-}
-window.addEventListener('resize', resizeCanvas);
-
-function toWorldPos(ev) {
-  const rect = canvas.getBoundingClientRect();
-  return {
-    x: ((ev.clientX - rect.left) / rect.width) * WORLD_W,
-    y: ((ev.clientY - rect.top) / rect.height) * WORLD_H,
-  };
-}
-
-canvas.addEventListener('pointerdown', (ev) => {
-  ev.preventDefault();
-  canvas.setPointerCapture(ev.pointerId);
-  drag.curPos = toWorldPos(ev);
-  drag.isPointerDown = true;
-  drag.justDown = true;
-});
-canvas.addEventListener('pointermove', (ev) => {
-  drag.curPos = toWorldPos(ev);
-});
-canvas.addEventListener('pointerup', (ev) => {
-  drag.curPos = toWorldPos(ev);
-  drag.isPointerDown = false;
-  drag.justUp = true;
-});
-canvas.addEventListener('pointercancel', () => {
-  drag.isPointerDown = false;
-  drag.justUp = true;
-});
-
-function startGame(mode, levelNum) {
-  sessionMode = mode; activePlayer = 0;
-  drag.state = 'IDLE'; drag.entity = null; drag.isPointerDown = false;
-  if (ws) { ws.close(); ws = null; }
-  document.getElementById('title-screen').style.display = 'none';
-  document.getElementById('game-screen').style.display = 'flex';
-  document.getElementById('end-modal').style.display = 'none';
-  document.getElementById('hud-level').value = String(Math.min(levelNum, LEVELS.length));
-  document.getElementById('btn-switch-p').style.display = mode === 'local_2p' ? '' : 'none';
-  document.getElementById('btn-switch-p').textContent = 'View: P1';
-  document.getElementById('hud-net').textContent = mode === 'solo' ? 'SOLO' : (mode === 'local_2p' ? '2P LOCAL' : 'CONNECTING...');
-
-  if (mode === 'online_ws') {
-    const url = document.getElementById('ws-url').value.trim();
-    const room = document.getElementById('ws-room').value.trim().toUpperCase() || 'RUSH';
-    try {
-      ws = new WebSocket(`${url}${url.includes('?') ? '&' : '?'}room=${encodeURIComponent(room)}`);
-      ws.onmessage = (ev) => {
-        const msg = JSON.parse(ev.data);
-        if (msg.kind === 'welcome') { activePlayer = msg.player_id; document.getElementById('hud-net').textContent = `ROOM ${msg.room} | P${activePlayer+1}`; }
-        else if (msg.kind === 'peers') { document.getElementById('hud-net').textContent = `ONLINE P${activePlayer+1} (${msg.peers.length}P)`; }
-        else if (msg.kind === 'cmd') { applyCommand(msg); }
-      };
-      ws.onerror = () => { document.getElementById('hud-net').textContent = 'OFFLINE FALLBACK'; setStatus('เชื่อม Relay ไม่ได้ — เล่นต่อแบบ Local'); };
-    } catch { document.getElementById('hud-net').textContent = 'OFFLINE FALLBACK'; }
+    ctx.save(); ctx.globalAlpha = Math.max(0, f.life / f.maxLife);
+    ctx.fillStyle = '#ffd400'; ctx.font = 'italic 900 30px "Trebuchet MS", system-ui';
+    ctx.textAlign = 'center'; ctx.fillText(f.text, f.x, f.y); ctx.restore();
   }
 
-  state = newState(levelNum);
-  createOrder(0);
-  playBgm('game_scene');
-  setStatus('กดค้าง 0.5 วินาที ที่การ์ด Order เพื่อเสกจาน (HoldOrder) แล้วลากวัตถุดิบลงเขียง/กระทะ!');
+  const barW = VW - 68, barH = 28, bx = 34, by = VH - 36;
+  ctx.fillStyle = '#6c7a89'; ctx.fillRect(bx, by, barW, barH);
+  const tPct = Math.max(0, Math.min(1, state.timeRemaining / state.cfg.max_game_time));
+  ctx.fillStyle = '#f2eb27'; ctx.fillRect(bx + 12, by + 2, Math.max(0, (barW - 24) * tPct), barH - 4);
+  ctx.fillStyle = '#0f172a'; ctx.font = 'italic 900 18px "Trebuchet MS", system-ui';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(`${state.totalScore}P`, VW / 2, by + barH / 2 + 1);
+}
+
+function toPos(ev) {
+  const r = canvas.getBoundingClientRect();
+  return { x: ev.clientX - r.left, y: ev.clientY - r.top };
+}
+canvas.addEventListener('pointerdown', ev => { ev.preventDefault(); canvas.setPointerCapture(ev.pointerId); drag.curPos = toPos(ev); drag.isPointerDown = true; drag.justDown = true; });
+canvas.addEventListener('pointermove', ev => { drag.curPos = toPos(ev); });
+canvas.addEventListener('pointerup', ev => { drag.curPos = toPos(ev); drag.isPointerDown = false; drag.justUp = true; });
+canvas.addEventListener('pointercancel', () => { drag.isPointerDown = false; drag.justUp = true; });
+
+function startGame() {
   resizeCanvas();
-  updateHud();
+  state = newState(1);
+  createOrder();
+  drag.state = 'IDLE'; drag.entity = null;
+  document.getElementById('end-modal').style.display = 'none';
+  showScreen('game-screen');
+  playBgm('game_scene');
 }
 
-const titleSel = document.getElementById('title-level');
-const hudSel = document.getElementById('hud-level');
-for (const l of LEVELS) {
-  titleSel.add(new Option(l.name, l.level));
-  hudSel.add(new Option(l.name, l.level));
+const TUT_KEYS = ['tut_1', 'tut_2', 'tut_3', 'tut_4', 'tut_5'];
+let tutIdx = 0;
+function renderTut() {
+  document.getElementById('tut-img').src = A[TUT_KEYS[tutIdx]];
+  document.getElementById('tut-counter').textContent = `${tutIdx + 1} / ${TUT_KEYS.length}`;
 }
-document.getElementById('btn-solo').onclick = () => startGame('solo', Number(titleSel.value));
-document.getElementById('btn-2p').onclick = () => startGame('local_2p', Number(titleSel.value));
-document.getElementById('btn-online').onclick = () => startGame('online_ws', Number(titleSel.value));
-document.getElementById('btn-menu').onclick = () => { if (ws) { ws.close(); ws = null; } document.getElementById('game-screen').style.display = 'none'; document.getElementById('title-screen').style.display = 'flex'; playBgm('start_scene'); };
-hudSel.onchange = () => startGame(sessionMode, Number(hudSel.value));
-document.getElementById('btn-restart').onclick = () => startGame(sessionMode, state.level);
-document.getElementById('btn-play-again').onclick = () => startGame(sessionMode, state.level);
-document.getElementById('btn-next-lvl').onclick = () => startGame(sessionMode, state.level + 1);
-document.getElementById('btn-switch-p').onclick = () => {
-  activePlayer = activePlayer === 0 ? 1 : 0;
-  drag.state = 'IDLE'; drag.entity = null;
-  document.getElementById('btn-switch-p').textContent = `View: P${activePlayer+1}`;
+
+document.getElementById('btn-mode-create').onclick = () => {
+  roomCodeIcons = randomRoomCode();
+  renderCreatedCode();
+  showScreen('create-screen');
+  playBgm('start_scene');
 };
-document.getElementById('btn-mute').onclick = () => {
+document.getElementById('btn-mode-join').onclick = () => {
+  joinCodeIcons = [];
+  buildKeypad();
+  renderJoinCode();
+  document.getElementById('join-msg').textContent = '';
+  showScreen('join-screen');
+  playBgm('start_scene');
+};
+document.getElementById('btn-create-back').onclick = () => showScreen('mode-screen');
+document.getElementById('btn-create-next').onclick = () => { updateLobbyRing(); showScreen('lobby-screen'); };
+document.getElementById('btn-join-back').onclick = () => showScreen('mode-screen');
+document.getElementById('btn-join-clear').onclick = () => { joinCodeIcons = []; renderJoinCode(); };
+document.getElementById('btn-join-go').onclick = () => {
+  if (joinCodeIcons.length < 5) { document.getElementById('join-msg').textContent = 'เลือกให้ครบ 5 ไอคอนก่อนครับ'; return; }
+  roomCodeIcons = [...joinCodeIcons];
+  updateLobbyRing();
+  showScreen('lobby-screen');
+};
+document.getElementById('btn-lobby-back').onclick = () => showScreen('mode-screen');
+document.getElementById('btn-lobby-re').onclick = () => { playerPosIdx = (playerPosIdx + 1) % 6; updateLobbyRing(); playSfx('pop'); };
+document.getElementById('btn-lobby-start').onclick = startGame;
+
+document.getElementById('btn-game-leave').onclick = () => { state = null; showScreen('mode-screen'); playBgm('start_scene'); };
+document.getElementById('btn-game-mute').onclick = () => {
   muted = !muted;
-  document.getElementById('btn-mute').textContent = muted ? 'Audio: OFF' : 'Audio: ON';
   if (muted && bgmAudio) bgmAudio.pause();
   else if (!muted && bgmAudio) bgmAudio.play().catch(() => {});
 };
-document.getElementById('btn-help').onclick = () => document.getElementById('help-modal').style.display = 'flex';
-document.getElementById('btn-close-help').onclick = () => document.getElementById('help-modal').style.display = 'none';
+document.getElementById('btn-game-help').onclick = () => { tutIdx = 0; renderTut(); document.getElementById('tut-modal').style.display = 'flex'; };
+document.getElementById('btn-tut-prev').onclick = () => { tutIdx = (tutIdx + TUT_KEYS.length - 1) % TUT_KEYS.length; renderTut(); };
+document.getElementById('btn-tut-next').onclick = () => { tutIdx = (tutIdx + 1) % TUT_KEYS.length; renderTut(); };
+document.getElementById('btn-tut-close').onclick = () => { document.getElementById('tut-modal').style.display = 'none'; };
+document.getElementById('btn-end-menu').onclick = () => { document.getElementById('end-modal').style.display = 'none'; showScreen('mode-screen'); };
+document.getElementById('btn-end-retry').onclick = startGame;
 
 function loop(now) {
   const dt = Math.min(0.05, (now - lastFrame) / 1000);
