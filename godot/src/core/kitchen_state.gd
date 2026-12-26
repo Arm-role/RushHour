@@ -3,13 +3,14 @@ extends RefCounted
 
 ## Pure simulation state for RushHour (Single Source of Truth).
 ## No SceneTree / Node / Network dependencies so it can be unit-tested headlessly
-## and synchronized cleanly over any multiplayer transport.
+## and synchronized cleanly over any multiplayer transport (including snapshot resync).
 
 signal state_changed(event_name: StringName, details: Dictionary)
 
 const ORDER_EXPIRE_PENALTY: int = 30
 const MAX_PLATE_ITEMS: int = 4
 
+var level_number: int = 1
 var level_config: Dictionary = {}
 var next_item_id: int = 1
 var next_order_id: int = 1
@@ -26,7 +27,6 @@ var items: Dictionary = {}
 ## Active customer orders keyed by int order_id -> Dictionary
 var orders: Dictionary = {}
 ## Stations keyed by StringName station_id -> Dictionary
-## Types: &"cut_board", &"pan", &"plate", &"counter"
 var stations: Dictionary = {}
 ## Player held item keyed by int player_id -> int item_id (-1 if empty)
 var player_hands: Dictionary = {}
@@ -34,12 +34,13 @@ var player_hands: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
 
 
-func start_level(level_number: int = 1, seed_value: int = 0) -> void:
+func start_level(lvl_num: int = 1, seed_value: int = 0) -> void:
 	if seed_value != 0:
 		_rng.seed = seed_value
 	else:
 		_rng.randomize()
 
+	level_number = clampi(lvl_num, 1, GameCatalog.LEVELS.size())
 	level_config = GameCatalog.get_level(level_number)
 	next_item_id = 1
 	next_order_id = 1
@@ -64,6 +65,153 @@ func _init_default_stations() -> void:
 		&"plate_1": {"id": &"plate_1", "type": &"plate", "item_id": -1, "plate_contents": []},
 		&"plate_2": {"id": &"plate_2", "type": &"plate", "item_id": -1, "plate_contents": []},
 	}
+
+
+func export_snapshot() -> Dictionary:
+	var wire_items: Dictionary = {}
+	for id in items:
+		var it: Dictionary = items[id]
+		wire_items[str(id)] = {
+			"id": int(it["id"]),
+			"data_id": String(it["data_id"]),
+			"owner_player_id": int(it["owner_player_id"]),
+			"held_by": int(it["held_by"]),
+			"station_id": String(it["station_id"]),
+			"processing": bool(it["processing"]),
+			"progress": float(it["progress"]),
+			"duration": float(it["duration"]),
+			"result_id": String(it["result_id"]),
+		}
+
+	var wire_orders: Dictionary = {}
+	for oid in orders:
+		var ord: Dictionary = orders[oid]
+		var ings: Array[String] = []
+		for ing in ord["ingredients"]:
+			ings.append(String(ing))
+		wire_orders[str(oid)] = {
+			"id": int(ord["id"]),
+			"recipe_id": String(ord["recipe_id"]),
+			"name": String(ord["name"]),
+			"ingredients": ings,
+			"score": int(ord["score"]),
+			"time_limit": float(ord["time_limit"]),
+			"time_left": float(ord["time_left"]),
+		}
+
+	var wire_stations: Dictionary = {}
+	for st_id in stations:
+		var st: Dictionary = stations[st_id]
+		var p_list: Array[String] = []
+		for c in st["plate_contents"]:
+			p_list.append(String(c))
+		wire_stations[String(st_id)] = {
+			"id": String(st["id"]),
+			"type": String(st["type"]),
+			"item_id": int(st["item_id"]),
+			"plate_contents": p_list,
+		}
+
+	var wire_hands: Dictionary = {}
+	for pid in player_hands:
+		wire_hands[str(pid)] = int(player_hands[pid])
+
+	return {
+		"level_number": level_number,
+		"next_item_id": next_item_id,
+		"next_order_id": next_order_id,
+		"score": score,
+		"served_count": served_count,
+		"missed_count": missed_count,
+		"time_remaining": time_remaining,
+		"order_spawn_cooldown": order_spawn_cooldown,
+		"is_game_over": is_game_over,
+		"is_victory": is_victory,
+		"items": wire_items,
+		"orders": wire_orders,
+		"stations": wire_stations,
+		"player_hands": wire_hands,
+	}
+
+
+func apply_snapshot(snap: Dictionary) -> void:
+	level_number = int(snap.get("level_number", 1))
+	level_config = GameCatalog.get_level(level_number)
+	next_item_id = int(snap.get("next_item_id", 1))
+	next_order_id = int(snap.get("next_order_id", 1))
+	score = int(snap.get("score", 0))
+	served_count = int(snap.get("served_count", 0))
+	missed_count = int(snap.get("missed_count", 0))
+	time_remaining = float(snap.get("time_remaining", 120.0))
+	order_spawn_cooldown = float(snap.get("order_spawn_cooldown", 1.0))
+	is_game_over = bool(snap.get("is_game_over", false))
+	is_victory = bool(snap.get("is_victory", false))
+
+	items.clear()
+	var wire_items: Dictionary = snap.get("items", {})
+	for k in wire_items:
+		var it: Dictionary = wire_items[k]
+		var id := int(it["id"])
+		items[id] = {
+			"id": id,
+			"data_id": StringName(String(it["data_id"])),
+			"owner_player_id": int(it["owner_player_id"]),
+			"held_by": int(it["held_by"]),
+			"station_id": StringName(String(it["station_id"])),
+			"processing": bool(it["processing"]),
+			"progress": float(it["progress"]),
+			"duration": float(it["duration"]),
+			"result_id": StringName(String(it["result_id"])),
+		}
+
+	orders.clear()
+	var wire_orders: Dictionary = snap.get("orders", {})
+	for k in wire_orders:
+		var ord: Dictionary = wire_orders[k]
+		var oid := int(ord["id"])
+		var ings: Array[StringName] = []
+		for ing in ord.get("ingredients", []):
+			ings.append(StringName(String(ing)))
+		orders[oid] = {
+			"id": oid,
+			"recipe_id": StringName(String(ord["recipe_id"])),
+			"name": String(ord["name"]),
+			"ingredients": ings,
+			"score": int(ord["score"]),
+			"time_limit": float(ord["time_limit"]),
+			"time_left": float(ord["time_left"]),
+		}
+
+	stations.clear()
+	var wire_stations: Dictionary = snap.get("stations", {})
+	for k in wire_stations:
+		var st: Dictionary = wire_stations[k]
+		var st_id := StringName(String(st["id"]))
+		var p_list: Array[StringName] = []
+		for c in st.get("plate_contents", []):
+			p_list.append(StringName(String(c)))
+		stations[st_id] = {
+			"id": st_id,
+			"type": StringName(String(st["type"])),
+			"item_id": int(st["item_id"]),
+			"plate_contents": p_list,
+		}
+
+	player_hands.clear()
+	var wire_hands: Dictionary = snap.get("player_hands", {})
+	for k in wire_hands:
+		player_hands[int(k)] = int(wire_hands[k])
+
+	state_changed.emit(&"snapshot_applied", {"score": score, "level": level_number})
+
+
+func handle_player_disconnect(player_id: int) -> void:
+	## Safely releases any item held by a disconnected player without breaking the match.
+	var held_id := get_held_item_id(player_id)
+	if held_id != -1 and items.has(held_id):
+		items[held_id]["held_by"] = -1
+	player_hands.erase(player_id)
+	state_changed.emit(&"player_disconnected", {"player_id": player_id, "released_item_id": held_id})
 
 
 func get_held_item_id(player_id: int) -> int:
@@ -123,7 +271,6 @@ func tick(delta: float) -> void:
 	if is_game_over or delta <= 0.0:
 		return
 
-	# 1. Level timer
 	time_remaining = maxf(0.0, time_remaining - delta)
 	if time_remaining <= 0.0:
 		is_game_over = true
@@ -136,7 +283,6 @@ func tick(delta: float) -> void:
 		})
 		return
 
-	# 2. Active station processing (CutBoard / Pan)
 	for station_id in stations:
 		var st: Dictionary = stations[station_id]
 		var item_id: int = int(st["item_id"])
@@ -158,7 +304,6 @@ func tick(delta: float) -> void:
 				"new_data_id": item["data_id"],
 			})
 
-	# 3. Order countdowns & expiration
 	var expired_ids: Array[int] = []
 	for oid in orders:
 		var ord: Dictionary = orders[oid]
@@ -171,7 +316,6 @@ func tick(delta: float) -> void:
 		score = maxi(0, score - ORDER_EXPIRE_PENALTY)
 		state_changed.emit(&"order_expired", {"order_id": oid, "score": score})
 
-	# 4. Order spawner
 	var max_orders: int = int(level_config.get("max_orders", 4))
 	if orders.size() < max_orders:
 		order_spawn_cooldown -= delta
@@ -242,7 +386,6 @@ func _handle_drop_on(player_id: int, item_id: int, station_id: StringName) -> Di
 	var st: Dictionary = stations[station_id]
 	var st_type: StringName = st["type"]
 
-	# Case 1: Plate station — stacks plateable items
 	if st_type == &"plate":
 		if not GameCatalog.is_plateable(item["data_id"]):
 			return {"ok": false, "reason": "item_not_plateable"}
@@ -259,7 +402,6 @@ func _handle_drop_on(player_id: int, item_id: int, station_id: StringName) -> Di
 		})
 		return {"ok": true}
 
-	# Case 2: CutBoard or Pan — requires matching process rule and empty slot
 	if st_type == &"cut_board" or st_type == &"pan":
 		if int(st["item_id"]) != -1:
 			return {"ok": false, "reason": "station_occupied"}
@@ -291,7 +433,6 @@ func _handle_serve_plate(_player_id: int, station_id: StringName) -> Dictionary:
 	if plate_list.is_empty():
 		return {"ok": false, "reason": "plate_empty"}
 
-	# Find the oldest matching active order (lowest time_left first)
 	var best_oid: int = -1
 	var best_time: float = INF
 	for oid in orders:

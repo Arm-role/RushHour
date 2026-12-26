@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Headless unit & integration test suite for RushHour Godot 4 Reboot.
+## Headless unit & integration test suite for RushHour Godot 4 Reboot (14 tests).
 ## Run: godot --headless --path godot --script res://tests/kitchen_state_test.gd
 
 var _passed: int = 0
@@ -20,6 +20,8 @@ func _init() -> void:
 	_test_order_expiration_penalty()
 	_test_command_protocol_json_roundtrip()
 	_test_local_transport_coop_pipeline()
+	_test_snapshot_export_and_resync()
+	_test_player_disconnect_releases_item()
 
 	print("RUSHHOUR_TESTS passed=%d failed=%d" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
@@ -180,3 +182,24 @@ func _test_local_transport_coop_pipeline() -> void:
 	t.send_command(CommandProtocol.transfer_item(0, item_id, 1))
 	_assert(s.get_held_item_id(0) == -1 and s.get_held_item_id(1) == item_id, "LocalTransport should relay transfer cleanly")
 	t.free()
+
+
+func _test_snapshot_export_and_resync() -> void:
+	var host := _new_state(3)
+	host.score = 320
+	host.spawn_order(&"egg_toast")
+	var rice_id := host.spawn_item(&"rice", 0, true)
+	host.apply_command(CommandProtocol.drop_on(0, rice_id, &"plate_1"))
+	var snap_json := JSON.stringify(host.export_snapshot())
+
+	var client := KitchenState.new()
+	client.apply_snapshot(JSON.parse_string(snap_json))
+	_assert(client.score == 320 and client.level_number == 3, "Snapshot should restore score and level")
+	_assert(client.stations[&"plate_1"]["plate_contents"].size() == 1, "Snapshot should restore plate contents")
+
+
+func _test_player_disconnect_releases_item() -> void:
+	var s := _new_state(1)
+	var id := s.spawn_item(&"egg", 1, true)
+	s.handle_player_disconnect(1)
+	_assert(s.get_held_item_id(1) == -1 and s.items[id]["held_by"] == -1, "Disconnected player item should be released")
