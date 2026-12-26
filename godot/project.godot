@@ -1,12 +1,12 @@
 ; Engine configuration file.
-; Generated for RushHour Godot 4 Reboot (Plan A)
+; Generated for RushHour Godot 4 Reboot (Plan A — Original FixCodeLayer Business Logic)
 
 config_version=5
 
 [application]
 
 config/name="RushHour"
-config/version="0.1.4"
+config/version="0.2.0"
 run/main_scene="res://src/scenes/title/title_scene.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
 

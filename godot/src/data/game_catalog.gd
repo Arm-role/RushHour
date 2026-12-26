@@ -1,286 +1,202 @@
 class_name GameCatalog
 extends RefCounted
 
-## Central data catalog ported from Unity Assets/Data/Scriptable:
-## - FoodData/FoodItems (7 raw ingredients)
-## - FoodData/CookItems/Cut (3) & Fried (5)
-## - ToolData (CutBoard, Pan, Plate)
-## - Menus (1Item, 2Item, More 2Item)
-## - Level (Level1 .. Level7)
+## Exact data catalog ported from Unity FixCodeLayer (Assets/Data/Scriptable):
+## - FoodItems (7 raw) & CookItems (3 Cut, 5 Fried) with exact Timer & ToolType
+## - ToolType: 1 = Pan (TimeCooking_Work), 2 = CutBoard (RepetitiveAction_Work), 3 = Plate
+## - Two-stage cooking: Salmon -> CutBoard (5 clicks) -> SalmonSlide -> Pan (5s) -> FriedSalmon
+## - Menus with exact _FoodRequest, _FoodSpanw, _OtherFoodSpawn (decoys), Score=200, TimeLimit=30
+## - Levels 1..7 with exact MaxGameTime=100, RequestCount (5,5,5,10,10,15,20) & Endless Loop (+3)
+
+enum ToolType {
+	NONE = 0,
+	PAN = 1,
+	CUT_BOARD = 2,
+	PLATE = 3,
+}
 
 const ITEMS: Dictionary = {
 	# Raw ingredients (7)
-	&"bread": {"name": "Bread", "category": &"raw", "plateable": false, "color": "#d9a066"},
-	&"egg": {"name": "Egg", "category": &"raw", "plateable": false, "color": "#f4f1de"},
-	&"mushroom": {"name": "Mushroom", "category": &"raw", "plateable": false, "color": "#b08968"},
-	&"rice": {"name": "Rice", "category": &"raw", "plateable": true, "color": "#ffffff"},
-	&"salmon": {"name": "Salmon", "category": &"raw", "plateable": false, "color": "#f28482"},
-	&"shrimp": {"name": "Shrimp", "category": &"raw", "plateable": false, "color": "#f6bd60"},
-	&"tomato": {"name": "Tomato", "category": &"raw", "plateable": false, "color": "#e63946"},
+	&"bread": {"name": "Bread", "category": &"raw", "plateable": false},
+	&"egg": {"name": "Egg", "category": &"raw", "plateable": false},
+	&"mushroom": {"name": "Mushroom", "category": &"raw", "plateable": false},
+	&"rice": {"name": "Rice", "category": &"raw", "plateable": true},
+	&"salmon": {"name": "Salmon", "category": &"raw", "plateable": false},
+	&"shrimp": {"name": "Shrimp", "category": &"raw", "plateable": false},
+	&"tomato": {"name": "Tomato", "category": &"raw", "plateable": false},
 
 	# Cut items (3)
-	&"mushroom_slide": {"name": "Sliced Mushroom", "category": &"cut", "plateable": true, "color": "#9c6644"},
-	&"salmon_slide": {"name": "Sliced Salmon", "category": &"cut", "plateable": true, "color": "#ff9f9f"},
-	&"tomato_slide": {"name": "Sliced Tomato", "category": &"cut", "plateable": true, "color": "#ff4d6d"},
+	&"mushroom_slide": {"name": "MushroomSlide", "category": &"cut", "plateable": true},
+	&"salmon_slide": {"name": "SalmonSlide", "category": &"cut", "plateable": true},
+	&"tomato_slide": {"name": "TomatoSlide", "category": &"cut", "plateable": true},
 
-	# Fried / Cooked items (5)
-	&"bread_cook": {"name": "Toast", "category": &"fried", "plateable": true, "color": "#c68b59"},
-	&"egg_star": {"name": "Fried Egg", "category": &"fried", "plateable": true, "color": "#ffd166"},
-	&"fried_rice": {"name": "Fried Rice", "category": &"fried", "plateable": true, "color": "#e9c46a"},
-	&"fried_salmon": {"name": "Salmon Steak", "category": &"fried", "plateable": true, "color": "#e07a5f"},
-	&"fried_shrimp": {"name": "Grilled Shrimp", "category": &"fried", "plateable": true, "color": "#f4a261"},
+	# Fried items (5)
+	&"bread_cook": {"name": "BreadCook", "category": &"fried", "plateable": true},
+	&"egg_star": {"name": "EggStar", "category": &"fried", "plateable": true},
+	&"fried_rice": {"name": "FriedRice", "category": &"fried", "plateable": true},
+	&"fried_salmon": {"name": "FriedSalmon", "category": &"fried", "plateable": true},
+	&"fried_shrimp": {"name": "FriedShrimp", "category": &"fried", "plateable": true},
 }
 
-## Processing rules: tool_type -> { raw_item_id -> { "result": cooked_id, "duration": seconds } }
-## Note: Salmon intentionally supports both cut_board (salmon_slide) and pan (fried_salmon).
-const PROCESS_RULES: Dictionary = {
-	&"cut_board": {
-		&"mushroom": {"result": &"mushroom_slide", "duration": 1.6},
-		&"salmon": {"result": &"salmon_slide", "duration": 1.8},
-		&"tomato": {"result": &"tomato_slide", "duration": 1.4},
-	},
-	&"pan": {
-		&"bread": {"result": &"bread_cook", "duration": 1.8},
-		&"egg": {"result": &"egg_star", "duration": 2.0},
-		&"rice": {"result": &"fried_rice", "duration": 2.2},
-		&"salmon": {"result": &"fried_salmon", "duration": 2.5},
-		&"shrimp": {"result": &"fried_shrimp", "duration": 2.2},
-	},
+## Exact foodState from Unity .asset files:
+## ToolType.CUT_BOARD -> RepetitiveAction_Work (required clicks = Timer)
+## ToolType.PAN       -> TimeCooking_Work (required seconds = Timer)
+const FOOD_STATES: Dictionary = {
+	&"bread": {"tool": ToolType.PAN, "timer": 10.0, "result": &"bread_cook"},
+	&"egg": {"tool": ToolType.PAN, "timer": 5.0, "result": &"egg_star"},
+	&"mushroom": {"tool": ToolType.CUT_BOARD, "timer": 5.0, "result": &"mushroom_slide"},
+	&"rice": {"tool": ToolType.PAN, "timer": 5.0, "result": &"fried_rice"},
+	&"salmon": {"tool": ToolType.CUT_BOARD, "timer": 5.0, "result": &"salmon_slide"},
+	&"salmon_slide": {"tool": ToolType.PAN, "timer": 5.0, "result": &"fried_salmon"},
+	&"shrimp": {"tool": ToolType.PAN, "timer": 5.0, "result": &"fried_shrimp"},
+	&"tomato": {"tool": ToolType.CUT_BOARD, "timer": 5.0, "result": &"tomato_slide"},
 }
 
-## Recipes ported from Assets/Data/Scriptable/Menus (1Item, 2Item, More 2Item)
+## Exact Menus with request items, food_spawn (required raws), other_spawn (decoys), score=200, time_limit=30
 const RECIPES: Dictionary = {
-	# 1-Item tier
 	&"fried_egg": {
-		"name": "Fried Egg",
-		"tier": 1,
-		"ingredients": [&"egg_star"],
-		"score": 80,
-		"time_limit": 35.0,
+		"id": 2001, "name": "Fried Egg",
+		"request": [&"egg_star"],
+		"food_spawn": [&"egg"],
+		"other_spawn": [&"bread", &"tomato"],
+		"score": 200, "time_limit": 30.0,
 	},
 	&"grilled_shrimp": {
-		"name": "Grilled Shrimp",
-		"tier": 1,
-		"ingredients": [&"fried_shrimp"],
-		"score": 90,
-		"time_limit": 35.0,
+		"id": 2002, "name": "Grilled Shrimp",
+		"request": [&"fried_shrimp"],
+		"food_spawn": [&"shrimp"],
+		"other_spawn": [&"mushroom"],
+		"score": 200, "time_limit": 30.0,
 	},
 	&"salmon_steak": {
-		"name": "Salmon Steak",
-		"tier": 1,
-		"ingredients": [&"fried_salmon"],
-		"score": 100,
-		"time_limit": 38.0,
+		"id": 2003, "name": "Salmon Steak",
+		"request": [&"fried_salmon"],
+		"food_spawn": [&"salmon"],
+		"other_spawn": [&"tomato"],
+		"score": 200, "time_limit": 30.0,
 	},
 	&"mushroom_slide_dish": {
-		"name": "Sliced Mushroom",
-		"tier": 1,
-		"ingredients": [&"mushroom_slide"],
-		"score": 70,
-		"time_limit": 32.0,
+		"id": 2004, "name": "Mushroom Slide",
+		"request": [&"mushroom_slide"],
+		"food_spawn": [&"mushroom"],
+		"other_spawn": [&"egg"],
+		"score": 200, "time_limit": 30.0,
 	},
 	&"salmon_slide_dish": {
-		"name": "Salmon Sashimi",
-		"tier": 1,
-		"ingredients": [&"salmon_slide"],
-		"score": 90,
-		"time_limit": 35.0,
+		"id": 2005, "name": "Salmon Slide",
+		"request": [&"salmon_slide"],
+		"food_spawn": [&"salmon"],
+		"other_spawn": [&"bread"],
+		"score": 200, "time_limit": 30.0,
 	},
 	&"tomato_slide_dish": {
-		"name": "Sliced Tomato",
-		"tier": 1,
-		"ingredients": [&"tomato_slide"],
-		"score": 70,
-		"time_limit": 32.0,
+		"id": 2006, "name": "Tomato Slide",
+		"request": [&"tomato_slide"],
+		"food_spawn": [&"tomato"],
+		"other_spawn": [&"shrimp"],
+		"score": 200, "time_limit": 30.0,
 	},
-
-	# 2-Item tier
 	&"egg_toast": {
-		"name": "Egg Toast",
-		"tier": 2,
-		"ingredients": [&"bread_cook", &"egg_star"],
-		"score": 150,
-		"time_limit": 45.0,
+		"id": 2011, "name": "Egg Toast",
+		"request": [&"egg_star", &"bread_cook"],
+		"food_spawn": [&"egg", &"bread"],
+		"other_spawn": [&"mushroom"],
+		"score": 200, "time_limit": 30.0,
 	},
 	&"mushroom_fried_rice": {
-		"name": "Mushroom Fried Rice",
-		"tier": 2,
-		"ingredients": [&"fried_rice", &"mushroom_slide"],
-		"score": 160,
-		"time_limit": 48.0,
+		"id": 2012, "name": "Mushroom Fried Rice",
+		"request": [&"fried_rice", &"mushroom_slide"],
+		"food_spawn": [&"rice", &"mushroom"],
+		"other_spawn": [&"tomato"],
+		"score": 200, "time_limit": 30.0,
 	},
 	&"mushroom_omelette": {
-		"name": "Mushroom Omelette",
-		"tier": 2,
-		"ingredients": [&"egg_star", &"mushroom_slide"],
-		"score": 150,
-		"time_limit": 45.0,
+		"id": 2013, "name": "Mushroom Omelette",
+		"request": [&"egg_star", &"mushroom_slide"],
+		"food_spawn": [&"egg", &"mushroom"],
+		"other_spawn": [&"bread"],
+		"score": 200, "time_limit": 30.0,
 	},
 	&"omelette_rice": {
-		"name": "Omelette Rice",
-		"tier": 2,
-		"ingredients": [&"egg_star", &"rice"],
-		"score": 140,
-		"time_limit": 42.0,
+		"id": 2014, "name": "Omelette Rice",
+		"request": [&"egg_star", &"rice"],
+		"food_spawn": [&"egg", &"rice"],
+		"other_spawn": [&"shrimp"],
+		"score": 200, "time_limit": 30.0,
 	},
 	&"salmon_rice_bowl": {
-		"name": "Salmon Rice Bowl",
-		"tier": 2,
-		"ingredients": [&"fried_salmon", &"rice"],
-		"score": 160,
-		"time_limit": 45.0,
+		"id": 2015, "name": "Salmon Rice Bowl",
+		"request": [&"fried_salmon", &"rice"],
+		"food_spawn": [&"salmon", &"rice"],
+		"other_spawn": [&"mushroom"],
+		"score": 200, "time_limit": 30.0,
 	},
 	&"salmon_sushi": {
-		"name": "Salmon Sushi",
-		"tier": 2,
-		"ingredients": [&"salmon_slide", &"rice"],
-		"score": 150,
-		"time_limit": 45.0,
+		"id": 2016, "name": "Salmon Sushi",
+		"request": [&"salmon_slide", &"rice"],
+		"food_spawn": [&"salmon", &"rice"],
+		"other_spawn": [&"egg"],
+		"score": 200, "time_limit": 30.0,
 	},
 	&"shrimp_rice_bowl": {
-		"name": "Shrimp Rice Bowl",
-		"tier": 2,
-		"ingredients": [&"fried_shrimp", &"rice"],
-		"score": 155,
-		"time_limit": 45.0,
+		"id": 2017, "name": "Shrimp Rice Bowl",
+		"request": [&"fried_shrimp", &"rice"],
+		"food_spawn": [&"shrimp", &"rice"],
+		"other_spawn": [&"tomato"],
+		"score": 200, "time_limit": 30.0,
 	},
 	&"veggie_salad": {
-		"name": "Veggie Salad",
-		"tier": 2,
-		"ingredients": [&"mushroom_slide", &"tomato_slide"],
-		"score": 140,
-		"time_limit": 42.0,
+		"id": 2018, "name": "Veggie Salad",
+		"request": [&"mushroom_slide", &"tomato_slide"],
+		"food_spawn": [&"mushroom", &"tomato"],
+		"other_spawn": [&"bread"],
+		"score": 200, "time_limit": 30.0,
 	},
-
-	# 3-Item tier (More 2Item)
 	&"fish_sandwich": {
-		"name": "Fish Sandwich",
-		"tier": 3,
-		"ingredients": [&"bread_cook", &"fried_salmon", &"tomato_slide"],
-		"score": 240,
-		"time_limit": 58.0,
+		"id": 2027, "name": "Fish Sandwich",
+		"request": [&"bread_cook", &"fried_salmon", &"tomato_slide", &"bread_cook"],
+		"food_spawn": [&"bread", &"bread", &"salmon", &"tomato"],
+		"other_spawn": [&"mushroom"],
+		"score": 200, "time_limit": 30.0,
 	},
 	&"shrimp_fried_rice": {
-		"name": "Shrimp Fried Rice",
-		"tier": 3,
-		"ingredients": [&"fried_rice", &"fried_shrimp", &"egg_star"],
-		"score": 250,
-		"time_limit": 60.0,
+		"id": 2028, "name": "Shrimp Fried Rice",
+		"request": [&"fried_rice", &"fried_shrimp", &"egg_star"],
+		"food_spawn": [&"rice", &"shrimp", &"egg"],
+		"other_spawn": [&"tomato"],
+		"score": 200, "time_limit": 30.0,
 	},
 }
 
+## Exact CoopModeData / Level1..Level7 progression:
+## MaxGameTime = 100s; RequestCount = 5, 5, 5, 10, 10, 15, 20; RandomStartLevel = 4 (+3 per loop)
+const RANDOM_START_LEVEL: int = 4
 const LEVELS: Array[Dictionary] = [
-	{
-		"level": 1,
-		"name": "Level 1 — Prep Basics",
-		"duration": 120.0,
-		"target_score": 250,
-		"spawn_interval": 11.0,
-		"max_orders": 3,
-		"recipes": [&"fried_egg", &"tomato_slide_dish", &"mushroom_slide_dish"],
-	},
-	{
-		"level": 2,
-		"name": "Level 2 — Grill & Slice",
-		"duration": 135.0,
-		"target_score": 350,
-		"spawn_interval": 10.5,
-		"max_orders": 3,
-		"recipes": [&"grilled_shrimp", &"salmon_steak", &"salmon_slide_dish", &"fried_egg"],
-	},
-	{
-		"level": 3,
-		"name": "Level 3 — Breakfast Rush",
-		"duration": 150.0,
-		"target_score": 450,
-		"spawn_interval": 10.0,
-		"max_orders": 4,
-		"recipes": [&"egg_toast", &"mushroom_omelette", &"veggie_salad"],
-	},
-	{
-		"level": 4,
-		"name": "Level 4 — Rice Bowls",
-		"duration": 150.0,
-		"target_score": 520,
-		"spawn_interval": 9.5,
-		"max_orders": 4,
-		"recipes": [&"omelette_rice", &"salmon_rice_bowl", &"shrimp_rice_bowl", &"salmon_sushi"],
-	},
-	{
-		"level": 5,
-		"name": "Level 5 — Wok & Salad",
-		"duration": 165.0,
-		"target_score": 600,
-		"spawn_interval": 9.0,
-		"max_orders": 4,
-		"recipes": [&"mushroom_fried_rice", &"veggie_salad", &"salmon_sushi", &"egg_toast"],
-	},
-	{
-		"level": 6,
-		"name": "Level 6 — Chef Specials",
-		"duration": 180.0,
-		"target_score": 720,
-		"spawn_interval": 8.5,
-		"max_orders": 4,
-		"recipes": [&"fish_sandwich", &"shrimp_fried_rice", &"salmon_rice_bowl", &"egg_toast"],
-	},
-	{
-		"level": 7,
-		"name": "Level 7 — Peak RushHour",
-		"duration": 180.0,
-		"target_score": 850,
-		"spawn_interval": 8.0,
-		"max_orders": 5,
-		"recipes": [
-			&"fish_sandwich",
-			&"shrimp_fried_rice",
-			&"mushroom_fried_rice",
-			&"salmon_sushi",
-			&"veggie_salad",
-			&"egg_toast",
-		],
-	},
+	{"level": 1, "name": "Level 1", "max_game_time": 100.0, "request_count": 5, "recipes": [&"fried_egg", &"mushroom_slide_dish", &"tomato_slide_dish", &"salmon_slide_dish"]},
+	{"level": 2, "name": "Level 2", "max_game_time": 100.0, "request_count": 5, "recipes": [&"grilled_shrimp", &"salmon_steak", &"fried_egg", &"salmon_slide_dish"]},
+	{"level": 3, "name": "Level 3", "max_game_time": 100.0, "request_count": 5, "recipes": [&"egg_toast", &"mushroom_omelette", &"veggie_salad", &"omelette_rice"]},
+	{"level": 4, "name": "Level 4", "max_game_time": 100.0, "request_count": 10, "recipes": [&"egg_toast", &"omelette_rice", &"salmon_rice_bowl", &"salmon_sushi", &"shrimp_rice_bowl", &"veggie_salad"]},
+	{"level": 5, "name": "Level 5", "max_game_time": 100.0, "request_count": 10, "recipes": [&"mushroom_fried_rice", &"salmon_sushi", &"veggie_salad", &"egg_toast", &"salmon_rice_bowl"]},
+	{"level": 6, "name": "Level 6", "max_game_time": 100.0, "request_count": 15, "recipes": [&"fish_sandwich", &"shrimp_fried_rice", &"salmon_rice_bowl", &"egg_toast", &"mushroom_fried_rice"]},
+	{"level": 7, "name": "Level 7", "max_game_time": 100.0, "request_count": 20, "recipes": [&"fish_sandwich", &"shrimp_fried_rice", &"mushroom_fried_rice", &"salmon_sushi", &"veggie_salad", &"egg_toast"]},
 ]
 
 
-static func get_raw_ids() -> Array[StringName]:
-	return [&"bread", &"egg", &"mushroom", &"rice", &"salmon", &"shrimp", &"tomato"]
-
-
 static func get_item_name(item_id: StringName) -> String:
-	if ITEMS.has(item_id):
-		return String(ITEMS[item_id]["name"])
-	return String(item_id)
+	return String(ITEMS[item_id]["name"]) if ITEMS.has(item_id) else String(item_id)
 
 
-static func is_plateable(item_id: StringName) -> bool:
-	return ITEMS.has(item_id) and bool(ITEMS[item_id]["plateable"])
-
-
-static func get_process_rule(tool_type: StringName, raw_item_id: StringName) -> Dictionary:
-	if not PROCESS_RULES.has(tool_type):
-		return {}
-	var rules: Dictionary = PROCESS_RULES[tool_type]
-	return rules.get(raw_item_id, {})
+static func get_food_state(item_id: StringName) -> Dictionary:
+	return FOOD_STATES.get(item_id, {})
 
 
 static func get_level(level_number: int) -> Dictionary:
-	var idx := clampi(level_number - 1, 0, LEVELS.size() - 1)
-	return LEVELS[idx]
-
-
-static func match_recipe_ids(plate_contents: Array, recipe_id: StringName) -> bool:
-	if not RECIPES.has(recipe_id):
-		return false
-	var required: Array = RECIPES[recipe_id]["ingredients"]
-	if plate_contents.size() != required.size():
-		return false
-	var a: Array[String] = []
-	var b: Array[String] = []
-	for x in plate_contents:
-		a.append(String(x))
-	for y in required:
-		b.append(String(y))
-	a.sort()
-	b.sort()
-	return a == b
+	if level_number <= LEVELS.size():
+		return LEVELS[maxi(0, level_number - 1)].duplicate(true)
+	# Endless loop from CoopModeData: RandomLevelMin=4..7, RequestCount += 3 per loop
+	var loop_extra := (level_number - LEVELS.size()) * 3
+	var base := LEVELS[LEVELS.size() - 1].duplicate(true)
+	base["level"] = level_number
+	base["name"] = "Level %d (Endless)" % level_number
+	base["request_count"] = 20 + loop_extra
+	return base
