@@ -1,0 +1,48 @@
+# Copy this file to `.github/workflows/godot-reboot-ci.yml` locally and push
+# (GitHub API tokens without the `workflow` scope cannot write under `.github/workflows/`).
+
+name: RushHour Godot 4 CI & Web Preview
+
+on:
+  push:
+    branches:
+      - godot-reboot
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test-and-web-preview:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Sync Unity sprites and audio into Godot project
+        run: python3 godot/tools/sync_unity_assets.py
+
+      - name: Setup Godot 4.4.1 with Web Export Templates
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.4.1
+          include-templates: true
+
+      - name: Import Godot project resources
+        run: godot --headless --path godot --import --quit
+
+      - name: Run headless KitchenState unit tests
+        run: godot --headless --path godot --script res://tests/kitchen_state_test.gd
+
+      - name: Export Web (HTML5) Preview
+        run: |
+          mkdir -p build/web
+          godot --headless --path godot --export-release "Web" ../build/web/index.html
+
+      - name: Deploy Web Preview to GitHub Pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./build/web
+          destination_dir: preview/godot-reboot
+          keep_files: true
