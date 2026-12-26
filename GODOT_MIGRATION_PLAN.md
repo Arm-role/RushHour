@@ -8,7 +8,7 @@ Instead of carrying over Unity's 8 `asmdef` layers, custom DI Installers, Addres
 
 | Layer | Folder | Responsibility |
 | :--- | :--- | :--- |
-| **Data** | `godot/src/data/` | Godot `Resource` (`.tres`) definitions for `ItemData`, `RecipeData`, and `LevelData` (replacing Unity ScriptableObjects). |
+| **Data** | `godot/src/data/` | Central catalog & Godot `Resource` definitions for `ItemData`, `RecipeData`, and `LevelData` (replacing Unity ScriptableObjects). |
 | **Core Simulation** | `godot/src/core/` | Pure GDScript state & command reducer (`kitchen_state.gd`, `command_protocol.gd`). Zero Node/UI/Network dependencies — runnable via `godot --headless` unit tests. |
 | **Presentation & Transport** | `godot/src/scenes/`, `godot/src/network/` | 2D Nodes/Sprites/Audio reacting to Core signals; pluggable Network Transport (Local Offline, WebSocket Relay for Web, or GodotSteam for PC). |
 
@@ -22,31 +22,29 @@ Instead of carrying over Unity's 8 `asmdef` layers, custom DI Installers, Addres
 - **Game Data (`Assets/Data/Scriptable/`)**:
   - Tools (3): `CutBoard`, `Pan`, `Plate`
   - Levels (7 + Test): `Level1` – `Level7`, `LevelTest`
-  - Food & Menus: `FoodData/FoodItems`, `FoodData/CookItems`, `Menus/1Item`, `Menus/2Item`, `Menus/More 2Item`
+  - Raw Ingredients (7): `Bread`, `Egg`, `Mushroom`, `Rice`, `Salmon`, `Shrimp`, `Tomato`
+  - Processed Items (8): Cut (`MushroomSlide`, `SalmonSlide`, `TomatoSlide`) & Fried (`BreadCook`, `EggStar`, `FriedRice`, `FriedSalmon`, `FriedShrimp`)
+  - Menus (16 base dishes across `1Item`, `2Item`, `More 2Item`)
 
 ## 3. Execution Roadmap
 
 ### Phase 1 — Core Kitchen Loop (Offline First)
-- [ ] Copy/import needed PNG sprites and 7 MP3 audio files into `godot/assets/`.
-- [ ] Implement pure core rules in `godot/src/core/kitchen_state.gd`:
-  - Spawn ingredients, Drag & Drop onto `CutBoard` / `Pan` / `Plate` / `TrashBox`
-  - Cooking timers & progress states (`raw` -> `cutting`/`frying` -> `cooked`)
-  - Plate assembly & recipe matching against active customer orders
-  - Score, timer countdown, and level win/loss conditions
-- [ ] Build headless unit tests (`godot/tests/`) verifying all tool transitions, plate combinations, and order scoring.
-- [ ] Build minimal playable 2D Kitchen scene (`godot/src/scenes/game/kitchen_scene.tscn`) wired to `KitchenState`.
+- [x] Port food, tool, recipe (16 menus), and level (`Level1`–`Level7`) data into `godot/src/data/game_catalog.gd`.
+- [x] Implement pure core rules in `godot/src/core/kitchen_state.gd` (spawn, CutBoard/Pan timers, multi-tool Salmon branching, Plate stacking, Order serving + speed tip bonus, TrashBox, atomic Transfer).
+- [x] Build headless unit test suite (`godot/tests/kitchen_state_test.gd` — 10 test cases).
+- [x] Build minimal playable Offline 2D Kitchen scene (`godot/src/scenes/game/kitchen_scene.tscn` + `.gd`).
+- [ ] Copy/import PNG sprites from `Assets/Art/Sprite/` and 7 MP3s from `Assets/Audio/` into `godot/assets/` and replace placeholder UI cards with 2D sprites + drag-and-drop.
 
-### Phase 2 — Data-Driven Content (`Level1`–`Level7`)
-- [ ] Convert `FoodData`, `ToolData`, `Menus`, and `Level1`–`Level7` into `.tres` resources (or a clean JSON table).
-- [ ] Add Order Queue spawner, Quest/SpinWheel hooks (if retained), and Mode/Level select UI.
+### Phase 2 — Data-Driven Content & UI Polish
+- [ ] Add Mode/Level Select screen, audio manager (BGM + cutting/frying/cooked finish/pop SFX), and sprite-based Drag & Drop visuals.
+- [ ] Add Quest / SpinWheel hooks if retained from Unity `FixCodeLayer`.
 
 ### Phase 3 — Pluggable Multiplayer Layer
-- [ ] Drive all gameplay actions exclusively through `CommandProtocol` (`PICK_UP`, `DROP_ON`, `USE_TOOL`, `TRANSFER_ITEM`, `SERVE_ORDER`, `TRASH_ITEM`).
-- [ ] Implement `ArrowTransport` (item transfer between players) as an atomic command with host/server validation to avoid item-duplication or disconnect bugs.
+- [ ] Drive all gameplay actions exclusively through `CommandProtocol` (`PICK_UP`, `DROP_ON`, `TRANSFER_ITEM`, `SERVE_ORDER`, `TRASH_ITEM`).
 - [ ] Plug in target transport:
   - **Web (HTML5)**: Lightweight WebSocket Relay / Authoritative Server (Node.js / Go / Godot Headless).
   - **PC (Steam)**: `GodotSteam` P2P or `ENetMultiplayerPeer`.
 
 ### Phase 4 — Polish & CI Web Preview
-- [ ] Add Tutorial scene, SFX/BGM manager, VFX (smoke/pop particles), and Disconnect/Reconnect overlay.
-- [ ] Add GitHub Actions workflow to run headless tests and publish playable Web Preview builds to GitHub Pages.
+- [ ] Add Tutorial scene, VFX (smoke/pop particles), and Disconnect/Reconnect overlay.
+- [ ] Add GitHub Actions workflow to run `godot/tests/kitchen_state_test.gd` and publish playable Web Preview builds to GitHub Pages.
