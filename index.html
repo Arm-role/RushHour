@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>RushHour — Playable Web Preview</title>
+<style>
+  :root {
+    --bg: #141824;
+    --panel: #1f2536;
+    --panel-2: #283046;
+    --border: #384361;
+    --accent: #f4a261;
+    --accent-2: #2ec4b6;
+    --danger: #e63946;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  body {
+    margin: 0; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    background: radial-gradient(circle at top, #1f2740 0%, var(--bg) 65%);
+    color: var(--text); min-height: 100vh; display: flex; flex-direction: column;
+  }
+  button, select, input {
+    font: inherit; color: var(--text); background: var(--panel-2);
+    border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px;
+    cursor: pointer; transition: transform .08s, background .15s, border-color .15s;
+  }
+  button:hover { background: #333e5c; border-color: var(--accent); }
+  button:active { transform: scale(.97); }
+  button.primary { background: linear-gradient(135deg, #f4a261, #e76f51); border: none; color: #111; font-weight: 700; }
+  button.primary:hover { filter: brightness(1.08); }
+  button.success { background: #2a9d8f; border: none; color: #fff; font-weight: 700; }
+  button.danger { background: #b91c1c; border: none; color: #fff; font-weight: 600; }
+
+  #title-screen {
+    flex: 1; display: flex; align-items: center; justify-content: center; padding: 20px;
+  }
+  .title-card {
+    width: 100%; max-width: 560px; background: rgba(31,37,54,.92);
+    border: 1px solid var(--border); border-radius: 20px; padding: 28px;
+    box-shadow: 0 24px 60px rgba(0,0,0,.45); display: flex; flex-direction: column; gap: 14px;
+  }
+  .title-card h1 { margin: 0; font-size: 40px; letter-spacing: 2px; text-align: center; color: var(--accent); }
+  .title-card p.sub { margin: 0; text-align: center; color: var(--muted); font-size: 14px; }
+  .row { display: flex; gap: 10px; align-items: center; }
+  .row > * { flex: 1; }
+  .row label { flex: 0 0 auto; color: var(--muted); font-size: 14px; }
+
+  #game-screen {
+    display: none; flex: 1; flex-direction: column; max-width: 1280px; width: 100%;
+    margin: 0 auto; padding: 14px 18px 20px; gap: 12px;
+  }
+  .hud {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 10px 14px;
+  }
+  .hud-group { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .pill {
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 6px 12px; font-weight: 700; font-size: 15px;
+  }
+  .pill.score { color: #ffd166; }
+  .pill.timer { color: #72efdd; }
+  .pill.timer.low { color: #ff6b6b; animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: .55; } }
+
+  .section-title { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin: 2px 0 -4px; }
+
+  #orders-bar {
+    display: flex; gap: 12px; overflow-x: auto; min-height: 118px; padding-bottom: 4px;
+  }
+  .order-card {
+    flex: 0 0 230px; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px;
+    position: relative;
+  }
+  .order-head { display: flex; justify-content: space-between; font-weight: 700; font-size: 14px; }
+  .order-head .pts { color: #ffd166; }
+  .order-ings { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .ing-chip {
+    display: inline-flex; align-items: center; gap: 4px; background: var(--panel-2);
+    border: 1px solid var(--border); border-radius: 8px; padding: 3px 7px; font-size: 12px;
+  }
+  .ing-chip img { width: 20px; height: 20px; object-fit: contain; }
+  .bar-track { height: 7px; background: #111622; border-radius: 99px; overflow: hidden; margin-top: auto; }
+  .bar-fill { height: 100%; background: linear-gradient(90deg, #2ec4b6, #ffd166); transition: width .1s linear; }
+  .bar-fill.warn { background: var(--danger); }
+
+  .stations-grid {
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; flex: 1;
+  }
+  @media (max-width: 900px) { .stations-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .station {
+    background: var(--panel); border: 2px solid var(--border); border-radius: 16px;
+    padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 8px;
+    cursor: pointer; transition: border-color .15s, background .15s, transform .1s; position: relative;
+  }
+  .station:hover { border-color: var(--accent); }
+  .station.drag-over { border-color: #2ec4b6; background: #233347; transform: scale(1.02); }
+  .station.ready { border-color: #2ec4b6; box-shadow: 0 0 18px rgba(46,196,182,.25); }
+  .station h3 { margin: 0; font-size: 14px; letter-spacing: .5px; color: var(--muted); }
+  .station-art {
+    width: 84px; height: 84px; position: relative; display: flex; align-items: center; justify-content: center;
+  }
+  .station-art img.base { width: 78px; height: 78px; object-fit: contain; opacity: .92; }
+  .station-art img.item {
+    position: absolute; width: 58px; height: 58px; object-fit: contain;
+    filter: drop-shadow(0 4px 8px rgba(0,0,0,.5));
+  }
+  .station-status { font-size: 13px; text-align: center; min-height: 36px; color: #e2e8f0; }
+  .station-actions { display: flex; gap: 6px; width: 100%; margin-top: auto; }
+  .station-actions button { flex: 1; padding: 7px 8px; font-size: 13px; }
+
+  #bins-bar {
+    display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px;
+  }
+  @media (max-width: 900px) { #bins-bar { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .bin {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    padding: 10px 6px; display: flex; flex-direction: column; align-items: center; gap: 6px;
+    cursor: grab; transition: transform .1s, border-color .15s;
+  }
+  .bin:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .bin:active { cursor: grabbing; }
+  .bin img { width: 46px; height: 46px; object-fit: contain; pointer-events: none; }
+  .bin span { font-size: 13px; font-weight: 600; }
+
+  .footer {
+    display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 10px 14px;
+  }
+  .hand-box { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
+  .hand-box img { width: 36px; height: 36px; object-fit: contain; display: none; }
+  #status-msg { color: #a8dadc; font-size: 14px; }
+
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(10,13,22,.78);
+    display: none; align-items: center; justify-content: center; padding: 20px; z-index: 50;
+  }
+  .modal {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 18px;
+    padding: 24px; max-width: 480px; width: 100%; text-align: center;
+    display: flex; flex-direction: column; gap: 14px; box-shadow: 0 24px 60px rgba(0,0,0,.5);
+  }
+  .modal h2 { margin: 0; color: var(--accent); }
+  .modal ul { text-align: left; color: #cbd5e1; line-height: 1.6; margin: 0; padding-left: 20px; }
+
+  .float-pop {
+    position: fixed; pointer-events: none; font-weight: 800; font-size: 22px; color: #ffd166;
+    text-shadow: 0 2px 10px rgba(0,0,0,.7); z-index: 100; animation: floatUp .9s ease-out forwards;
+  }
+  @keyframes floatUp {
+    0% { opacity: 1; transform: translateY(0) scale(1); }
+    100% { opacity: 0; transform: translateY(-48px) scale(1.15); }
+  }
+</style>
+</head>
+<body>
+
+<div id="title-screen">
+  <div class="title-card">
+    <h1>RUSHHOUR</h1>
+    <p class="sub">Godot 4 Reboot — Web Preview (Real Sprites &amp; Audio)</p>
+    <div class="row">
+      <label for="title-level">ด่านเริ่มต้น:</label>
+      <select id="title-level"></select>
+    </div>
+    <button class="primary" id="btn-solo">Play Solo (Offline)</button>
+    <button id="btn-2p">Play 2P Co-op Sandbox (สลับ P1 / P2 + Arrow Transport)</button>
+    <div style="border-top:1px solid var(--border); padding-top:12px; display:flex; flex-direction:column; gap:8px;">
+      <div style="font-size:13px; color:var(--muted);">Online Co-op (เชื่อมต่อกับ <code>server/relay_server.mjs</code>)</div>
+      <div class="row">
+        <input id="ws-url" value="ws://localhost:8765" placeholder="ws://localhost:8765" />
+        <input id="ws-room" value="RUSH" placeholder="Room" style="max-width:110px;" />
+      </div>
+      <button id="btn-online">Join / Create Online Room</button>
+    </div>
+  </div>
+</div>
+
+<div id="game-screen">
+  <div class="hud">
+    <div class="hud-group">
+      <button id="btn-menu">← Menu</button>
+      <select id="hud-level"></select>
+      <span class="pill score" id="hud-score">Score: 0 / 250</span>
+      <span class="pill timer" id="hud-timer">02:00</span>
+      <span class="pill" id="hud-net" style="color:#ffd166;">SOLO</span>
+    </div>
+    <div class="hud-group">
+      <button id="btn-switch-p" style="display:none;">Control: P1</button>
+      <button id="btn-help">? วิธีเล่น</button>
+      <button id="btn-restart">Restart</button>
+      <button id="btn-mute">Audio: ON</button>
+    </div>
+  </div>
+
+  <div class="section-title">Active Orders (เสิร์ฟให้ทันเวลาเพื่อรับโบนัสทิป!)</div>
+  <div id="orders-bar"></div>
+
+  <div class="section-title">Kitchen Stations (ลากวัตถุดิบมาวาง หรือ คลิกเพื่อหยิบ/วาง)</div>
+  <div class="stations-grid" id="stations-grid"></div>
+
+  <div class="section-title">Ingredient Bins (7 วัตถุดิบ — Salmon ลงได้ทั้ง CutBoard และ Pan!)</div>
+  <div id="bins-bar"></div>
+
+  <div class="footer">
+    <div class="hand-box">
+      <img id="hand-img" alt="" />
+      <span id="hand-lbl">P1 Holding: (Empty)</span>
+    </div>
+    <div id="status-msg">ลากหรือคลิกวัตถุดิบด้านล่างเพื่อเริ่มทำอาหาร!</div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="end-modal">
+  <div class="modal">
+    <h2 id="end-title">LEVEL CLEAR!</h2>
+    <p id="end-stats" style="margin:0; font-size:18px;"></p>
+    <div class="row">
+      <button id="btn-play-again">Play Again</button>
+      <button class="primary" id="btn-next-lvl">Next Level →</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="help-modal">
+  <div class="modal">
+    <h2>วิธีเล่น RushHour</h2>
+    <ul>
+      <li><b>ลาก (Drag &amp; Drop)</b> หรือ <b>คลิก</b> วัตถุดิบด้านล่างไปวางบน <b>CutBoard</b> (หั่น: เห็ด, แซลมอน, มะเขือเทศ) หรือ <b>Pan</b> (ทอด: ขนมปัง, ไข่, ข้าว, แซลมอน, กุ้ง)</li>
+      <li><b>Salmon พิเศษ:</b> ลง CutBoard ได้ <i>Sliced Salmon</i> (สำหรับซูชิ/ซาชิมิ) หรือลง Pan ได้ <i>Salmon Steak</i></li>
+      <li><b>Rice (ข้าว)</b> วางลง <b>Plate</b> ได้เลย หรือเอาลง <b>Pan</b> เพื่อทำ <i>Fried Rice</i></li>
+      <li>เมื่อวัตถุดิบสุกแล้ว ลาก/คลิกมาวางรวมบน <b>Plate</b> ให้ตรงกับ <b>Active Order</b> แล้วกด <b>Serve</b>!</li>
+      <li>ในโหมด <b>2P Co-op</b> กด <b>Arrow Transport →</b> เพื่อโอนของในมือให้คู่หูได้ทันที</li>
+    </ul>
+    <button class="primary" id="btn-close-help">เข้าใจแล้ว ลุยเลย!</button>
+  </div>
+</div>
+
+<script>
+const IS_LOCAL_REPO = location.hostname.endsWith('github.io') || location.hostname === 'localhost';
+const ASSET_BASE = IS_LOCAL_REPO
+  ? './Assets'
+  : 'https://raw.githubusercontent.com/Arm-role/RushHour/godot-reboot/Assets';
+
+const SPRITES = {
+  bread: `${ASSET_BASE}/Art/Sprite/Item_Food/Bread.PNG`,
+  egg: `${ASSET_BASE}/Art/Sprite/Item_Food/Egg.PNG`,
+  mushroom: `${ASSET_BASE}/Art/Sprite/Item_Food/Mushroom.PNG`,
+  rice: `${ASSET_BASE}/Art/Sprite/Item_Food/Rice.PNG`,
+  salmon: `${ASSET_BASE}/Art/Sprite/Item_Food/Selmon.png`,
+  shrimp: `${ASSET_BASE}/Art/Sprite/Item_Food/Shrimp.png`,
+  tomato: `${ASSET_BASE}/Art/Sprite/Item_Food/Tomato.PNG`,
+  mushroom_slide: `${ASSET_BASE}/Art/Sprite/CookedFoods/Cut/MushroomSlice.PNG`,
+  salmon_slide: `${ASSET_BASE}/Art/Sprite/CookedFoods/Cut/SelmonSlide.png`,
+  tomato_slide: `${ASSET_BASE}/Art/Sprite/CookedFoods/Cut/TomatoCut.png`,
+  bread_cook: `${ASSET_BASE}/Art/Sprite/CookedFoods/Fried/FryBread.PNG`,
+  egg_star: `${ASSET_BASE}/Art/Sprite/CookedFoods/Fried/FriedEgg.PNG`,
+  fried_rice: `${ASSET_BASE}/Art/Sprite/CookedFoods/Fried/Fried%20rice.png`,
+  fried_salmon: `${ASSET_BASE}/Art/Sprite/CookedFoods/Cut/SelmonFried.png`,
+  fried_shrimp: `${ASSET_BASE}/Art/Sprite/CookedFoods/Fried/FryShrimp.PNG`,
+  cut_board: `${ASSET_BASE}/Art/Sprite/Item_Tool/Cutboard.png`,
+  pan: `${ASSET_BASE}/Art/Sprite/Item_Tool/Pan.PNG`,
+  plate: `${ASSET_BASE}/Art/Sprite/Item_Ware/Plate.PNG`,
+};
+
+const AUDIO_URLS = {
+  cooked_finish: `${ASSET_BASE}/Audio/cooked%20finish.mp3`,
+  cutting: `${ASSET_BASE}/Audio/cutting.mp3`,
+  frying: `${ASSET_BASE}/Audio/frying.mp3`,
+  pop: `${ASSET_BASE}/Audio/pop.mp3`,
+  game_scene: `${ASSET_BASE}/Audio/gameScene.mp3`,
+  start_scene: `${ASSET_BASE}/Audio/startScene.mp3`,
+  end_game: `${ASSET_BASE}/Audio/endGame.mp3`,
+};
+
+const ITEMS = {
+  bread: { name: 'Bread', plateable: false },
+  egg: { name: 'Egg', plateable: false },
+  mushroom: { name: 'Mushroom', plateable: false },
+  rice: { name: 'Rice', plateable: true },
+  salmon: { name: 'Salmon', plateable: false },
+  shrimp: { name: 'Shrimp', plateable: false },
+  tomato: { name: 'Tomato', plateable: false },
+  mushroom_slide: { name: 'Sliced Mushroom', plateable: true },
+  salmon_slide: { name: 'Sliced Salmon', plateable: true },
+  tomato_slide: { name: 'Sliced Tomato', plateable: true },
+  bread_cook: { name: 'Toast', plateable: true },
+  egg_star: { name: 'Fried Egg', plateable: true },
+  fried_rice: { name: 'Fried Rice', plateable: true },
+  fried_salmon: { name: 'Salmon Steak', plateable: true },
+  fried_shrimp: { name: 'Grilled Shrimp', plateable: true },
+};
+
+const RAW_IDS = ['bread','egg','mushroom','rice','salmon','shrimp','tomato'];
+
+const PROCESS_RULES = {
+  cut_board: {
+    mushroom: { result: 'mushroom_slide', duration: 1.6 },
+    salmon: { result: 'salmon_slide', duration: 1.8 },
+    tomato: { result: 'tomato_slide', duration: 1.4 },
+  },
+  pan: {
+    bread: { result: 'bread_cook', duration: 1.8 },
+    egg: { result: 'egg_star', duration: 2.0 },
+    rice: { result: 'fried_rice', duration: 2.2 },
+    salmon: { result: 'fried_salmon', duration: 2.5 },
+    shrimp: { result: 'fried_shrimp', duration: 2.2 },
+  },
+};
+
+const RECIPES = {
+  fried_egg: { name: 'Fried Egg', ingredients: ['egg_star'], score: 80, time_limit: 35 },
+  grilled_shrimp: { name: 'Grilled Shrimp', ingredients: ['fried_shrimp'], score: 90, time_limit: 35 },
+  salmon_steak: { name: 'Salmon Steak', ingredients: ['fried_salmon'], score: 100, time_limit: 38 },
+  mushroom_slide_dish: { name: 'Sliced Mushroom', ingredients: ['mushroom_slide'], score: 70, time_limit: 32 },
+  salmon_slide_dish: { name: 'Salmon Sashimi', ingredients: ['salmon_slide'], score: 90, time_limit: 35 },
+  tomato_slide_dish: { name: 'Sliced Tomato', ingredients: ['tomato_slide'], score: 70, time_limit: 32 },
+  egg_toast: { name: 'Egg Toast', ingredients: ['bread_cook','egg_star'], score: 150, time_limit: 45 },
+  mushroom_fried_rice: { name: 'Mushroom Fried Rice', ingredients: ['fried_rice','mushroom_slide'], score: 160, time_limit: 48 },
+  mushroom_omelette: { name: 'Mushroom Omelette', ingredients: ['egg_star','mushroom_slide'], score: 150, time_limit: 45 },
+  omelette_rice: { name: 'Omelette Rice', ingredients: ['egg_star','rice'], score: 140, time_limit: 42 },
+  salmon_rice_bowl: { name: 'Salmon Rice Bowl', ingredients: ['fried_salmon','rice'], score: 160, time_limit: 45 },
+  salmon_sushi: { name: 'Salmon Sushi', ingredients: ['salmon_slide','rice'], score: 150, time_limit: 45 },
+  shrimp_rice_bowl: { name: 'Shrimp Rice Bowl', ingredients: ['fried_shrimp','rice'], score: 155, time_limit: 45 },
+  veggie_salad: { name: 'Veggie Salad', ingredients: ['mushroom_slide','tomato_slide'], score: 140, time_limit: 42 },
+  fish_sandwich: { name: 'Fish Sandwich', ingredients: ['bread_cook','fried_salmon','tomato_slide'], score: 240, time_limit: 58 },
+  shrimp_fried_rice: { name: 'Shrimp Fried Rice', ingredients: ['fried_rice','fried_shrimp','egg_star'], score: 250, time_limit: 60 },
+};
+
+const LEVELS = [
+  { level: 1, name: 'Level 1 — Prep Basics', duration: 120, target_score: 250, spawn_interval: 11, max_orders: 3, recipes: ['fried_egg','tomato_slide_dish','mushroom_slide_dish'] },
+  { level: 2, name: 'Level 2 — Grill & Slice', duration: 135, target_score: 350, spawn_interval: 10.5, max_orders: 3, recipes: ['grilled_shrimp','salmon_steak','salmon_slide_dish','fried_egg'] },
+  { level: 3, name: 'Level 3 — Breakfast Rush', duration: 150, target_score: 450, spawn_interval: 10, max_orders: 4, recipes: ['egg_toast','mushroom_omelette','veggie_salad'] },
+  { level: 4, name: 'Level 4 — Rice Bowls', duration: 150, target_score: 520, spawn_interval: 9.5, max_orders: 4, recipes: ['omelette_rice','salmon_rice_bowl','shrimp_rice_bowl','salmon_sushi'] },
+  { level: 5, name: 'Level 5 — Wok & Salad', duration: 165, target_score: 600, spawn_interval: 9, max_orders: 4, recipes: ['mushroom_fried_rice','veggie_salad','salmon_sushi','egg_toast'] },
+  { level: 6, name: 'Level 6 — Chef Specials', duration: 180, target_score: 720, spawn_interval: 8.5, max_orders: 4, recipes: ['fish_sandwich','shrimp_fried_rice','salmon_rice_bowl','egg_toast'] },
+  { level: 7, name: 'Level 7 — Peak RushHour', duration: 180, target_score: 850, spawn_interval: 8, max_orders: 5, recipes: ['fish_sandwich','shrimp_fried_rice','mushroom_fried_rice','salmon_sushi','veggie_salad','egg_toast'] },
+];
+
+let muted = false;
+let bgmAudio = null;
+function playSfx(name) {
+  if (muted || !AUDIO_URLS[name]) return;
+  try { const a = new Audio(AUDIO_URLS[name]); a.volume = 0.55; a.play().catch(() => {}); } catch {}
+}
+function playBgm(name) {
+  if (bgmAudio) { bgmAudio.pause(); bgmAudio = null; }
+  if (muted || !AUDIO_URLS[name]) return;
+  try { bgmAudio = new Audio(AUDIO_URLS[name]); bgmAudio.loop = true; bgmAudio.volume = 0.25; bgmAudio.play().catch(() => {}); } catch {}
+}
+
+let sessionMode = 'solo';
+let activePlayer = 0;
+let ws = null;
+let state = null;
+let lastFrame = performance.now();
+
+function newState(levelNum) {
+  const cfg = LEVELS[Math.max(0, Math.min(LEVELS.length - 1, levelNum - 1))];
+  return {
+    level: cfg.level, cfg, nextItemId: 1, nextOrderId: 1,
+    score: 0, served: 0, missed: 0, timeRemaining: cfg.duration, spawnCooldown: 0.5,
+    gameOver: false, victory: false, items: {}, orders: {}, hands: {},
+    stations: {
+      cut_board_1: { id: 'cut_board_1', title: 'CUT BOARD', type: 'cut_board', itemId: -1, plate: [] },
+      pan_1: { id: 'pan_1', title: 'FRYING PAN', type: 'pan', itemId: -1, plate: [] },
+      plate_1: { id: 'plate_1', title: 'PLATE 1', type: 'plate', itemId: -1, plate: [] },
+      plate_2: { id: 'plate_2', title: 'PLATE 2', type: 'plate', itemId: -1, plate: [] },
+    },
+  };
+}
+
+function getHeld(pid) { return state.hands[pid] ?? -1; }
+function spawnOrder() {
+  const pool = state.cfg.recipes;
+  const rid = pool[Math.floor(Math.random() * pool.length)];
+  const r = RECIPES[rid];
+  const oid = state.nextOrderId++;
+  state.orders[oid] = { id: oid, recipe_id: rid, name: r.name, ingredients: [...r.ingredients], score: r.score, time_limit: r.time_limit, time_left: r.time_limit };
+}
+function matchRecipe(plate, rid) {
+  const req = RECIPES[rid].ingredients;
+  if (plate.length !== req.length) return false;
+  return [...plate].sort().join('|') === [...req].sort().join('|');
+}
+function setStatus(msg) { document.getElementById('status-msg').textContent = msg; }
+function floatPop(text) {
+  const el = document.createElement('div');
+  el.className = 'float-pop'; el.textContent = text;
+  el.style.left = `${window.innerWidth * 0.5 - 40}px`; el.style.top = `${window.innerHeight * 0.35}px`;
+  document.body.appendChild(el); setTimeout(() => el.remove(), 950);
+}
+function dispatch(cmd) {
+  if (sessionMode === 'online_ws' && ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ kind: 'cmd', ...cmd }));
+  else applyCommand(cmd);
+}
+function applyCommand(cmd) {
+  if (!state || state.gameOver) return;
+  const pid = cmd.player_id ?? 0;
+  const p = cmd.payload || {};
+  switch (cmd.type) {
+    case 0: {
+      if (getHeld(pid) !== -1) { setStatus('มือไม่ว่าง! วางหรือทิ้งของในมือก่อน'); return; }
+      const id = state.nextItemId++;
+      state.items[id] = { id, data_id: p.data_id, held_by: pid, station_id: '', processing: false, progress: 0, duration: 0, result_id: '' };
+      state.hands[pid] = id; playSfx('pop'); setStatus(`หยิบ ${ITEMS[p.data_id].name}`); break;
+    }
+    case 1: {
+      if (getHeld(pid) !== -1) { setStatus('มือไม่ว่าง!'); return; }
+      const it = state.items[p.item_id];
+      if (!it || it.processing) { setStatus('ยังทำอาหารไม่เสร็จ รอสักครู่!'); return; }
+      if (it.station_id && state.stations[it.station_id]) state.stations[it.station_id].itemId = -1;
+      it.station_id = ''; it.held_by = pid; state.hands[pid] = it.id; playSfx('pop'); setStatus(`หยิบ ${ITEMS[it.data_id].name}`); break;
+    }
+    case 2: {
+      const it = state.items[p.item_id]; const st = state.stations[p.station_id];
+      if (!it || !st || it.held_by !== pid) return;
+      if (st.type === 'plate') {
+        if (!ITEMS[it.data_id].plateable) { setStatus(`${ITEMS[it.data_id].name} ต้องหั่นหรือทอดก่อนลงจาน!`); return; }
+        if (st.plate.length >= 4) { setStatus('จานเต็มแล้ว (สูงสุด 4 อย่าง)'); return; }
+        st.plate.push(it.data_id); state.hands[pid] = -1; delete state.items[it.id];
+        playSfx('pop'); setStatus(`จัด ${ITEMS[it.data_id].name} ลง ${st.title}`);
+      } else {
+        if (st.itemId !== -1) { setStatus(`${st.title} ไม่ว่าง!`); return; }
+        const rule = PROCESS_RULES[st.type]?.[it.data_id];
+        if (!rule) { setStatus(`${ITEMS[it.data_id].name} ใช้กับ ${st.title} ไม่ได้!`); return; }
+        it.held_by = -1; it.station_id = st.id; it.processing = true;
+        it.progress = 0; it.duration = rule.duration; it.result_id = rule.result;
+        st.itemId = it.id; state.hands[pid] = -1;
+        playSfx(st.type === 'cut_board' ? 'cutting' : 'frying');
+        setStatus(`กำลังทำ ${ITEMS[it.data_id].name} บน ${st.title}...`);
+      }
+      break;
+    }
+    case 4: {
+      const it = state.items[p.item_id]; const tid = p.target_player_id;
+      if (!it || it.held_by !== pid) return;
+      if (getHeld(tid) !== -1) { setStatus(`มือของ P${tid+1} ไม่ว่าง!`); return; }
+      state.hands[pid] = -1; it.held_by = tid; state.hands[tid] = it.id;
+      playSfx('pop'); setStatus(`ส่ง ${ITEMS[it.data_id].name} ไปให้ P${tid+1} สำเร็จ!`); break;
+    }
+    case 5: {
+      const st = state.stations[p.station_id];
+      if (!st || st.plate.length === 0) { setStatus('จานว่างเปล่า!'); return; }
+      let best = null;
+      for (const ord of Object.values(state.orders)) {
+        if (matchRecipe(st.plate, ord.recipe_id)) { if (!best || ord.time_left < best.time_left) best = ord; }
+      }
+      if (!best) { setStatus('ไม่ตรงกับออเดอร์ที่ลูกค้าสั่ง!'); return; }
+      const tip = Math.round(best.score * 0.25 * Math.max(0, best.time_left / best.time_limit));
+      const pts = best.score + tip; state.score += pts; state.served++;
+      delete state.orders[best.id]; st.plate = []; playSfx('pop'); floatPop(`+${pts} pts!`);
+      setStatus(`เสิร์ฟ ${best.name} สำเร็จ! (+${pts} คะแนน)`); break;
+    }
+    case 6: {
+      if (p.station_id && state.stations[p.station_id]?.type === 'plate') {
+        state.stations[p.station_id].plate = []; playSfx('pop'); setStatus(`ล้างจาน ${state.stations[p.station_id].title} แล้ว`);
+      } else if (state.items[p.item_id]) {
+        const it = state.items[p.item_id];
+        if (it.held_by === pid) state.hands[pid] = -1;
+        if (it.station_id && state.stations[it.station_id]?.itemId === it.id) state.stations[it.station_id].itemId = -1;
+        delete state.items[it.id]; playSfx('pop'); setStatus('ทิ้งวัตถุดิบลงถังขยะแล้ว');
+      }
+      break;
+    }
+  }
+  renderAll();
+}
+function tick(dt) {
+  if (!state || state.gameOver) return;
+  state.timeRemaining = Math.max(0, state.timeRemaining - dt);
+  if (state.timeRemaining <= 0) {
+    state.gameOver = true; state.victory = state.score >= state.cfg.target_score; playSfx('end_game');
+    document.getElementById('end-title').textContent = state.victory ? 'LEVEL CLEAR!' : 'TIME UP!';
+    document.getElementById('end-stats').textContent = `Score: ${state.score} / ${state.cfg.target_score}  |  Served: ${state.served}  |  Missed: ${state.missed}`;
+    document.getElementById('btn-next-lvl').style.display = (state.victory && state.level < LEVELS.length) ? '' : 'none';
+    document.getElementById('end-modal').style.display = 'flex'; return;
+  }
+  let dirty = false;
+  for (const st of Object.values(state.stations)) {
+    if (st.itemId !== -1 && state.items[st.itemId]?.processing) {
+      const it = state.items[st.itemId]; it.progress += dt;
+      if (it.progress >= it.duration) { it.data_id = it.result_id; it.processing = false; it.progress = it.duration; playSfx('cooked_finish'); dirty = true; }
+    }
+  }
+  for (const ord of Object.values(state.orders)) {
+    ord.time_left -= dt;
+    if (ord.time_left <= 0) { delete state.orders[ord.id]; state.missed++; state.score = Math.max(0, state.score - 30); setStatus(`ออเดอร์ ${ord.name} หมดเวลา! (-30 คะแนน)`); dirty = true; }
+  }
+  if (Object.keys(state.orders).length < state.cfg.max_orders) {
+    state.spawnCooldown -= dt;
+    if (state.spawnCooldown <= 0) { spawnOrder(); state.spawnCooldown = state.cfg.spawn_interval; dirty = true; }
+  }
+  if (dirty) renderAll(); else renderDynamic();
+}
+function renderAll() {
+  document.getElementById('hud-score').textContent = `Score: ${state.score} / ${state.cfg.target_score}`;
+  const heldId = getHeld(activePlayer); const handImg = document.getElementById('hand-img');
+  if (heldId !== -1 && state.items[heldId]) {
+    const d = state.items[heldId].data_id;
+    document.getElementById('hand-lbl').textContent = `P${activePlayer+1} Holding: [ ${ITEMS[d].name} ]`;
+    handImg.src = SPRITES[d]; handImg.style.display = 'block';
+  } else {
+    document.getElementById('hand-lbl').textContent = `P${activePlayer+1} Holding: (Empty)`; handImg.style.display = 'none';
+  }
+  const ob = document.getElementById('orders-bar'); ob.innerHTML = '';
+  for (const ord of Object.values(state.orders)) {
+    const pct = Math.max(0, Math.min(100, (ord.time_left / ord.time_limit) * 100));
+    const card = document.createElement('div'); card.className = 'order-card';
+    card.innerHTML = `<div class="order-head"><span>#${ord.id} ${ord.name}</span><span class="pts">+${ord.score}</span></div><div class="order-ings">${ord.ingredients.map(i => `<span class="ing-chip"><img src="${SPRITES[i]}" alt="">${ITEMS[i].name}</span>`).join('')}</div><div class="bar-track"><div class="bar-fill ${pct < 28 ? 'warn' : ''}" data-ord="${ord.id}" style="width:${pct}%"></div></div>`;
+    ob.appendChild(card);
+  }
+  const sg = document.getElementById('stations-grid'); sg.innerHTML = '';
+  for (const st of Object.values(state.stations)) {
+    const card = document.createElement('div');
+    const it = st.itemId !== -1 ? state.items[st.itemId] : null;
+    const isReady = it && !it.processing;
+    card.className = `station ${isReady ? 'ready' : ''}`; card.draggable = !!isReady;
+    if (isReady) card.addEventListener('dragstart', e => e.dataTransfer.setData('text/plain', JSON.stringify({ kind: 'station_item', item_id: it.id })));
+    card.addEventListener('dragover', e => { e.preventDefault(); card.classList.add('drag-over'); });
+    card.addEventListener('dragleave', () => card.classList.remove('drag-over'));
+    card.addEventListener('drop', e => { e.preventDefault(); card.classList.remove('drag-over'); try { handleDropOnStation(JSON.parse(e.dataTransfer.getData('text/plain')), st.id); } catch {} });
+    const baseKey = st.type === 'plate' ? 'plate' : st.type;
+    let itemImgHtml = ''; let statusHtml = '(Empty)'; let pct = 0;
+    if (st.type === 'plate') {
+      if (st.plate.length > 0) { itemImgHtml = `<img class="item" src="${SPRITES[st.plate[st.plate.length-1]]}" alt="">`; statusHtml = st.plate.map(c => ITEMS[c].name).join(' + '); }
+      else statusHtml = '(Empty Plate)';
+    } else if (it) {
+      itemImgHtml = `<img class="item" src="${SPRITES[it.data_id]}" alt="">`;
+      if (it.processing) { pct = Math.min(100, (it.progress / Math.max(.01, it.duration)) * 100); statusHtml = `Cooking ${ITEMS[it.data_id].name}...`; }
+      else { pct = 100; statusHtml = `<b>READY:</b> ${ITEMS[it.data_id].name}`; }
+    }
+    card.innerHTML = `<h3>${st.title}</h3><div class="station-art"><img class="base" src="${SPRITES[baseKey]}" alt="">${itemImgHtml}</div><div class="station-status">${statusHtml}</div>${st.type !== 'plate' ? `<div class="bar-track" style="width:100%"><div class="bar-fill" data-st="${st.id}" style="width:${pct}%"></div></div>` : ''}<div class="station-actions"></div>`;
+    const actions = card.querySelector('.station-actions');
+    const btnInt = document.createElement('button');
+    btnInt.textContent = st.type === 'plate' ? 'Place' : (isReady ? 'Pick Up' : 'Place');
+    btnInt.onclick = (e) => { e.stopPropagation(); onStationInteract(st.id); };
+    actions.appendChild(btnInt);
+    if (st.type === 'plate') {
+      const btnServe = document.createElement('button'); btnServe.className = 'success'; btnServe.textContent = 'Serve';
+      btnServe.onclick = (e) => { e.stopPropagation(); dispatch({ type: 5, player_id: activePlayer, payload: { station_id: st.id } }); };
+      const btnClr = document.createElement('button'); btnClr.textContent = 'Clear';
+      btnClr.onclick = (e) => { e.stopPropagation(); dispatch({ type: 6, player_id: activePlayer, payload: { station_id: st.id } }); };
+      actions.appendChild(btnServe); actions.appendChild(btnClr);
+    }
+    card.onclick = () => onStationInteract(st.id); sg.appendChild(card);
+  }
+  const util = document.createElement('div'); util.style.cssText = 'display:flex; flex-direction:column; gap:10px;';
+  if (sessionMode !== 'solo') {
+    const btnT = document.createElement('button'); btnT.className = 'primary'; btnT.style.flex = '1';
+    btnT.innerHTML = 'ARROW TRANSPORT →<br><small>ส่งของในมือให้คู่หู</small>';
+    btnT.onclick = () => { const h = getHeld(activePlayer); if (h === -1) { setStatus('หยิบของก่อนแล้วค่อยกดส่งให้คู่หู!'); return; } dispatch({ type: 4, player_id: activePlayer, payload: { item_id: h, target_player_id: activePlayer === 0 ? 1 : 0 } }); };
+    util.appendChild(btnT);
+  }
+  const trash = document.createElement('div'); trash.className = 'station'; trash.style.flex = '1';
+  trash.innerHTML = `<h3>TRASH BOX</h3><div style="font-size:34px;">🗑️</div><div class="station-status">ลากหรือคลิกเพื่อทิ้ง</div>`;
+  trash.addEventListener('dragover', e => { e.preventDefault(); trash.classList.add('drag-over'); });
+  trash.addEventListener('dragleave', () => trash.classList.remove('drag-over'));
+  trash.addEventListener('drop', e => { e.preventDefault(); trash.classList.remove('drag-over'); try { const d = JSON.parse(e.dataTransfer.getData('text/plain')); if (d.kind === 'station_item') dispatch({ type: 6, player_id: activePlayer, payload: { item_id: d.item_id } }); } catch {} });
+  trash.onclick = () => { const h = getHeld(activePlayer); if (h !== -1) dispatch({ type: 6, player_id: activePlayer, payload: { item_id: h } }); else setStatus('มือว่างอยู่แล้ว'); };
+  util.appendChild(trash); sg.appendChild(util);
+}
+function renderDynamic() {
+  const m = String(Math.floor(state.timeRemaining / 60)).padStart(2, '0');
+  const s = String(Math.floor(state.timeRemaining % 60)).padStart(2, '0');
+  const tEl = document.getElementById('hud-timer'); tEl.textContent = `${m}:${s}`; tEl.classList.toggle('low', state.timeRemaining <= 20);
+  for (const ord of Object.values(state.orders)) {
+    const el = document.querySelector(`[data-ord="${ord.id}"]`);
+    if (el) { const pct = Math.max(0, Math.min(100, (ord.time_left / ord.time_limit) * 100)); el.style.width = `${pct}%`; el.classList.toggle('warn', pct < 28); }
+  }
+  for (const st of Object.values(state.stations)) {
+    if (st.itemId !== -1 && state.items[st.itemId]?.processing) {
+      const it = state.items[st.itemId]; const el = document.querySelector(`[data-st="${st.id}"]`);
+      if (el) el.style.width = `${Math.min(100, (it.progress / Math.max(.01, it.duration)) * 100)}%`;
+    }
+  }
+}
+function onStationInteract(stationId) {
+  const h = getHeld(activePlayer); const st = state.stations[stationId];
+  if (h !== -1) dispatch({ type: 2, player_id: activePlayer, payload: { item_id: h, station_id: stationId } });
+  else if (st.itemId !== -1) dispatch({ type: 1, player_id: activePlayer, payload: { item_id: st.itemId } });
+}
+function handleDropOnStation(data, stationId) {
+  if (data.kind === 'bin') {
+    if (getHeld(activePlayer) !== -1) { setStatus('วางหรือทิ้งของในมือก่อนลากวัตถุดิบใหม่!'); return; }
+    const expectedId = state.nextItemId;
+    dispatch({ type: 0, player_id: activePlayer, payload: { data_id: data.data_id } });
+    dispatch({ type: 2, player_id: activePlayer, payload: { item_id: expectedId, station_id: stationId } });
+    if (sessionMode !== 'online_ws' && getHeld(activePlayer) === expectedId) applyCommand({ type: 6, player_id: activePlayer, payload: { item_id: expectedId } });
+  } else if (data.kind === 'station_item') {
+    dispatch({ type: 1, player_id: activePlayer, payload: { item_id: data.item_id } });
+    dispatch({ type: 2, player_id: activePlayer, payload: { item_id: data.item_id, station_id: stationId } });
+  }
+}
+function startGame(mode, levelNum) {
+  sessionMode = mode; activePlayer = 0;
+  if (ws) { ws.close(); ws = null; }
+  document.getElementById('title-screen').style.display = 'none';
+  document.getElementById('game-screen').style.display = 'flex';
+  document.getElementById('end-modal').style.display = 'none';
+  document.getElementById('hud-level').value = String(levelNum);
+  document.getElementById('btn-switch-p').style.display = mode === 'local_2p' ? '' : 'none';
+  document.getElementById('btn-switch-p').textContent = 'Control: P1';
+  document.getElementById('hud-net').textContent = mode === 'solo' ? 'SOLO' : (mode === 'local_2p' ? '2P LOCAL' : 'CONNECTING...');
+  if (mode === 'online_ws') {
+    const url = document.getElementById('ws-url').value.trim();
+    const room = document.getElementById('ws-room').value.trim().toUpperCase() || 'RUSH';
+    try {
+      ws = new WebSocket(`${url}${url.includes('?') ? '&' : '?'}room=${encodeURIComponent(room)}`);
+      ws.onmessage = (ev) => {
+        const msg = JSON.parse(ev.data);
+        if (msg.kind === 'welcome') { activePlayer = msg.player_id; document.getElementById('hud-net').textContent = `ROOM ${msg.room} | P${activePlayer+1}`; renderAll(); }
+        else if (msg.kind === 'peers') { document.getElementById('hud-net').textContent = `ONLINE P${activePlayer+1} (${msg.peers.length}P)`; }
+        else if (msg.kind === 'cmd') { applyCommand(msg); }
+      };
+      ws.onerror = () => { document.getElementById('hud-net').textContent = 'OFFLINE FALLBACK'; setStatus('เชื่อม Relay ไม่ได้ — เล่นต่อแบบ Local'); };
+    } catch { document.getElementById('hud-net').textContent = 'OFFLINE FALLBACK'; }
+  }
+  state = newState(levelNum); spawnOrder(); playBgm('game_scene'); renderAll();
+}
+const titleSel = document.getElementById('title-level'); const hudSel = document.getElementById('hud-level');
+for (const l of LEVELS) { titleSel.add(new Option(l.name, l.level)); hudSel.add(new Option(l.name, l.level)); }
+const binsBar = document.getElementById('bins-bar');
+for (const rawId of RAW_IDS) {
+  const bin = document.createElement('div'); bin.className = 'bin'; bin.draggable = true;
+  bin.innerHTML = `<img src="${SPRITES[rawId]}" alt=""><span>${ITEMS[rawId].name}</span>`;
+  bin.addEventListener('dragstart', e => e.dataTransfer.setData('text/plain', JSON.stringify({ kind: 'bin', data_id: rawId })));
+  bin.onclick = () => dispatch({ type: 0, player_id: activePlayer, payload: { data_id: rawId } });
+  binsBar.appendChild(bin);
+}
+document.getElementById('btn-solo').onclick = () => startGame('solo', Number(titleSel.value));
+document.getElementById('btn-2p').onclick = () => startGame('local_2p', Number(titleSel.value));
+document.getElementById('btn-online').onclick = () => startGame('online_ws', Number(titleSel.value));
+document.getElementById('btn-menu').onclick = () => { if (ws) { ws.close(); ws = null; } document.getElementById('game-screen').style.display = 'none'; document.getElementById('title-screen').style.display = 'flex'; playBgm('start_scene'); };
+hudSel.onchange = () => startGame(sessionMode, Number(hudSel.value));
+document.getElementById('btn-restart').onclick = () => startGame(sessionMode, state.level);
+document.getElementById('btn-play-again').onclick = () => startGame(sessionMode, state.level);
+document.getElementById('btn-next-lvl').onclick = () => startGame(sessionMode, state.level + 1);
+document.getElementById('btn-switch-p').onclick = () => { activePlayer = activePlayer === 0 ? 1 : 0; document.getElementById('btn-switch-p').textContent = `Control: P${activePlayer+1}`; renderAll(); };
+document.getElementById('btn-mute').onclick = () => { muted = !muted; document.getElementById('btn-mute').textContent = muted ? 'Audio: OFF' : 'Audio: ON'; if (muted && bgmAudio) bgmAudio.pause(); else if (!muted && bgmAudio) bgmAudio.play().catch(() => {}); };
+document.getElementById('btn-help').onclick = () => document.getElementById('help-modal').style.display = 'flex';
+document.getElementById('btn-close-help').onclick = () => document.getElementById('help-modal').style.display = 'none';
+function loop(now) { const dt = Math.min(0.1, (now - lastFrame) / 1000); lastFrame = now; tick(dt); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
