@@ -1,0 +1,23 @@
+; Engine configuration file.
+; Generated for RushHour Godot 4 Reboot (Plan A)
+
+config_version=5
+
+[application]
+
+config/name="RushHour"
+config/version="0.1.0"
+config/features=PackedStringArray("4.4", "GL Compatibility")
+
+[display]
+
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
